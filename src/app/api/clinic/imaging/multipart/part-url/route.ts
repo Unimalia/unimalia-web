@@ -3,8 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { createSignedUploadUrl } from "@/lib/storage";
 import { getBearerToken } from "@/lib/server/bearer";
+import { requireOwnerOrGrant } from "@/lib/server/requireOwnerOrGrant";
 
 type ImagingUploadSessionRow = {
+  animal_id: string | null;
   created_by_user_id: string | null;
   storage_key: string | null;
   status: string | null;
@@ -65,7 +67,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Upload session non trovata." }, { status: 404 });
     }
 
-    if (String(session.created_by_user_id) !== user.id) {
+    if (session.created_by_user_id !== user.id || !session.animal_id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -88,6 +90,12 @@ export async function GET(req: Request) {
         { error: "Upload session annullata." },
         { status: 400 }
       );
+    }
+
+    const grant = await requireOwnerOrGrant(supabase, user.id, session.animal_id, "upload");
+
+    if (!grant.ok) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const partPath = `${key}.part${partNumber}`;
