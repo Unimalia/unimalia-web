@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Script from "next/script";
 
-const SITE_URL = "https://www.unimalia.it";
+const SITE_URL = "https://unimalia.it";
 const pagePath = "/rete/veterinari";
 const pageTitle = "Veterinari e Rete UNIMALIA";
 const pageDescription =
