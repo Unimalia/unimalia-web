@@ -25,7 +25,8 @@ const BASE_URLS: SitemapUrl[] = [
   { path: "/smarrimenti", changefreq: "daily", priority: "0.95" },
   { path: "/smarrimento", changefreq: "weekly", priority: "0.85" },
   { path: "/trovati", changefreq: "daily", priority: "0.90" },
-  { path: "/ritrovati", changefreq: "weekly", priority: "0.80" },
+  { path: "/lieti-fine", changefreq: "weekly", priority: "0.80" },
+  { path: "/adotta", changefreq: "daily", priority: "0.90" },
 
   { path: "/identita", changefreq: "weekly", priority: "0.85" },
   { path: "/servizi", changefreq: "weekly", priority: "0.85" },
