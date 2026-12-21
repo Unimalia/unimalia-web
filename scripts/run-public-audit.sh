@@ -24,5 +24,9 @@ printf 'public-audit end=%s sha=%s exit=%s\n' "$(date -u +%FT%TZ)" "$sha" "$stat
 
 if [ -f "$report" ]; then
   node -e 'const { stats } = require("./test-results/public-http.json"); console.log(JSON.stringify(stats));'
+  if [ "$status" -le 1 ]; then
+    printf 'public-audit issue_mode=dry-run\n'
+    node scripts/publish-public-audit-issues.mjs "$report" "$sha"
+  fi
 fi
 exit "$status"
