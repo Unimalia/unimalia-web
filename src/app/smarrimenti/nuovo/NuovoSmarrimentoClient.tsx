@@ -95,6 +95,8 @@ export default function NuovoSmarrimentoClient() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
 
   const [photo, setPhoto] = useState<File | null>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<{ file: File; url: string } | null>(null);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(null);
 
@@ -163,6 +165,7 @@ export default function NuovoSmarrimentoClient() {
 
   function onPhotoChange(file: File | null) {
     setPhoto(file);
+    setUploadedPhoto(null);
     setResultMsg(null);
 
     if (!file) {
@@ -187,6 +190,8 @@ export default function NuovoSmarrimentoClient() {
       if (existingPhotoUrl) return existingPhotoUrl;
       throw new Error("Carica una foto dell’animale.");
     }
+
+    if (uploadedPhoto?.file === photo) return uploadedPhoto.url;
 
     if (!turnstileToken) {
       throw new Error("Completa il controllo di sicurezza prima di caricare la foto.");
@@ -225,6 +230,7 @@ export default function NuovoSmarrimentoClient() {
       throw new Error("Foto caricata ma URL non disponibile.");
     }
 
+    setUploadedPhoto({ file: photo, url: uploadData.publicUrl });
     return uploadData.publicUrl;
   }
 
@@ -272,6 +278,7 @@ export default function NuovoSmarrimentoClient() {
       return;
     }
 
+    const submissionToken = turnstileToken;
     setLoading(true);
     setStage("uploading-photo");
 
@@ -307,7 +314,7 @@ export default function NuovoSmarrimentoClient() {
             consent,
             lat: coords.lat,
             lng: coords.lng,
-            turnstileToken,
+            turnstileToken: submissionToken,
           }),
         }),
         45000,
@@ -316,8 +323,8 @@ export default function NuovoSmarrimentoClient() {
 
       const data: CreateReportResponse = await res.json().catch(() => ({}));
 
-      if (!res.ok) {
-        setResultMsg(data.error || "Errore pubblicazione.");
+      if (!res.ok || !data.report) {
+        setResultMsg((data.error || "Pubblicazione non confermata.") + " I dati inseriti sono conservati. Completa nuovamente il controllo di sicurezza prima di riprovare.");
         return;
       }
 
@@ -343,6 +350,7 @@ export default function NuovoSmarrimentoClient() {
       setConsent(false);
       setCoords({ lat: null, lng: null });
       setPhoto(null);
+      setUploadedPhoto(null);
       setPhotoPreview(null);
       setExistingPhotoUrl(null);
       setTurnstileToken(null);
@@ -352,6 +360,9 @@ export default function NuovoSmarrimentoClient() {
       setStage("idle");
     } finally {
       setLoading(false);
+      setStage("idle");
+      setTurnstileToken(null);
+      setVerificationAttempt((attempt) => attempt + 1);
     }
   }
 
@@ -569,6 +580,7 @@ export default function NuovoSmarrimentoClient() {
                   <>
                     <div className="mt-4">
                       <Turnstile
+                        key={verificationAttempt}
                         siteKey={turnstileSiteKey}
                         onSuccess={(token) => setTurnstileToken(token)}
                         onExpire={() => setTurnstileToken(null)}
@@ -586,6 +598,7 @@ export default function NuovoSmarrimentoClient() {
               </div>
 
               <button
+                type="submit"
                 disabled={!canSubmit}
                 className="h-12 rounded-full bg-[#30486f] text-sm font-semibold text-white shadow-[0_14px_34px_rgba(48,72,111,0.18)] transition hover:bg-[#263b59] disabled:opacity-60"
               >
