@@ -23,6 +23,7 @@ type InitBody = {
   modality?: string | null;
   bodyPart?: string | null;
   finalPath?: string | null;
+  resumeUploadId?: string;
 };
 
 async function resolveAuthenticatedUser(req: Request): Promise<AuthenticatedUserResult | null> {
@@ -102,7 +103,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: grant.reason }, { status: 403 });
   }
 
-  const { data: existingRows, error: existingError } = await admin
+  const resumeUploadId = String(body.resumeUploadId || "").trim();
+  let existingQuery = admin
     .from("clinic_imaging_upload_sessions")
     .select("*")
     .eq("created_by_user_id", user.id)
@@ -110,8 +112,9 @@ export async function POST(req: Request) {
     .eq("file_name", fileName)
     .eq("file_size", fileSize)
     .eq("storage_key", finalPath)
-    .in("status", ["initiated", "uploading"])
-    .limit(10);
+    .in("status", ["initiated", "uploading"]);
+  if (resumeUploadId) existingQuery = existingQuery.eq("upload_id", resumeUploadId);
+  const { data: existingRows, error: existingError } = await existingQuery.limit(10);
 
   if (existingError) {
     return NextResponse.json({ error: existingError.message }, { status: 500 });
@@ -130,6 +133,7 @@ export async function POST(req: Request) {
     });
   }
 
+  if (resumeUploadId) return NextResponse.json({ error: "Bozza non disponibile" }, { status: 404 });
   const totalParts = Math.ceil(fileSize / PART_SIZE);
   const uploadId = randomUUID();
   const key = finalPath;

@@ -62,6 +62,7 @@ function buildCsp(nonce: string) {
       https://region1.google-analytics.com
       https://www.googletagmanager.com
       https://challenges.cloudflare.com
+      https://o4511234121138176.ingest.de.sentry.io
       https://*.r2.cloudflarestorage.com;
 
     frame-src 'self'

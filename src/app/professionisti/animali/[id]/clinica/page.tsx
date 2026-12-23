@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -458,6 +458,8 @@ export default function ClinicaPage() {
   const [newImagingBodyPart, setNewImagingBodyPart] = useState<string>("");
   const [uploadDrafts, setUploadDrafts] = useState<UploadDraft[]>([]);
   const [resumeHint, setResumeHint] = useState<string | null>(null);
+  const [resumeDraft, setResumeDraft] = useState<UploadDraft | null>(null);
+  const imagingInputRef = useRef<HTMLInputElement>(null);
   const [vetOptions] = useState<VetOption[]>([]);
   const [selectedVetId] = useState<string>("");
 
@@ -954,6 +956,11 @@ export default function ClinicaPage() {
         }
 
         const file = newFiles[0];
+        if (resumeDraft && (file.name !== resumeDraft.fileName || file.size !== resumeDraft.fileSize)) {
+          setSaveErr("Seleziona il file originale della bozza.");
+          setSaving(false);
+          return;
+        }
         setResumeHint(null);
 
         const imagingAuthHeaders = await buildClinicWriteHeaders();
@@ -961,6 +968,7 @@ export default function ClinicaPage() {
         setUploadPhase("Preparazione upload…");
         const prepareFd = new FormData();
         prepareFd.append("mode", "prepare");
+        if (resumeDraft) prepareFd.append("resumeUploadId", resumeDraft.uploadId);
         prepareFd.append("animalId", String(id));
         prepareFd.append("eventDate", newDate);
         prepareFd.append("modality", newImagingModality);
@@ -1006,6 +1014,7 @@ export default function ClinicaPage() {
             file,
             animalId: String(id),
             finalPath: path,
+            resumeUploadId: resumeDraft?.uploadId,
             modality: newImagingModality,
             bodyPart: newImagingBodyPart.trim() || null,
             onProgress: (p) => setUploadProgress(p),
@@ -1013,7 +1022,7 @@ export default function ClinicaPage() {
           });
         } catch (err) {
           console.error("Multipart upload error", err);
-          setSaveErr("Upload imaging fallito.");
+          setSaveErr(err instanceof Error ? `Upload imaging fallito: ${err.message}` : "Upload imaging fallito.");
           setSaving(false);
           setUploadPhase(null);
           return;
@@ -1055,6 +1064,7 @@ export default function ClinicaPage() {
         setUploadProgress(0);
         setUploadStatus("");
         setSaveOk("Evento imaging salvato ✅");
+        setResumeDraft(null);
         setNewNotes("");
         setNewFiles([]);
         setNewWeightKg("");
@@ -1861,7 +1871,14 @@ export default function ClinicaPage() {
                           setResumeHint(
                             `Bozza trovata per "${draft.fileName}". Riseleziona lo stesso file per riprendere dal punto interrotto.`
                           );
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          setResumeDraft(draft);
+                          setNewFiles([]);
+                          const input = imagingInputRef.current;
+                          if (input) {
+                            input.value = "";
+                            input.scrollIntoView({ block: "center" });
+                            input.click();
+                          }
                         }}
                       >
                         Riprendi
@@ -1927,6 +1944,7 @@ export default function ClinicaPage() {
               {newType === "imaging" ? "File imaging" : "Allegati"}
             </span>
             <input
+              ref={imagingInputRef}
               type="file"
               multiple={newType !== "imaging"}
               accept={
@@ -1970,6 +1988,7 @@ export default function ClinicaPage() {
             {resumeHint ? (
               <div className="mt-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
                 {resumeHint}
+                <button type="button" className="ml-2 underline" onClick={() => { setResumeDraft(null); setResumeHint(null); setNewFiles([]); if (imagingInputRef.current) imagingInputRef.current.value = ""; }}>Annulla ripresa</button>
               </div>
             ) : null}
           </label>
