@@ -254,7 +254,7 @@ export async function POST(req: Request) {
         );
       }
 
-      let eventId = randomUUID();
+      let eventId: string = randomUUID();
       const fileId = randomUUID();
 
       const safeFileName = sanitizeFileName(originalFileName);
@@ -270,7 +270,7 @@ export async function POST(req: Request) {
         if (draft.file_name !== originalFileName || Number(draft.file_size) !== size || draft.file_type !== mime)
           return NextResponse.json({ error: "Il file non corrisponde alla bozza" }, { status: 400 });
         const segments = String(draft.storage_key || "").split("/");
-        if (segments.length !== 3 || segments[0] !== animalId || !/^[0-9a-f-]{36}$/i.test(segments[1]))
+        if (segments.length !== 3 || segments[0] !== animalId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segments[1]))
           return NextResponse.json({ error: "Percorso bozza non valido" }, { status: 400 });
         path = draft.storage_key;
         eventId = segments[1];
