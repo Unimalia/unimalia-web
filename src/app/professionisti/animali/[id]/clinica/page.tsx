@@ -958,11 +958,10 @@ export default function ClinicaPage() {
 
         const file = newFiles[0];
         if (resumeDraft && (file.name !== resumeDraft.fileName || file.size !== resumeDraft.fileSize)) {
-          setSaveErr("Seleziona il file originale della bozza.");
+          setSaveErr(`Il file selezionato "${file.name}" (${file.size} byte) non coincide con la bozza "${resumeDraft.fileName}" (${resumeDraft.fileSize} byte). Puoi selezionare il file originale oppure annullare la ripresa e avviare un nuovo upload.`);
           setSaving(false);
           return;
         }
-        setResumeHint(null);
 
         const imagingAuthHeaders = await buildClinicWriteHeaders();
 
@@ -1066,6 +1065,7 @@ export default function ClinicaPage() {
         setUploadStatus("");
         setSaveOk("Evento imaging salvato ✅");
         setResumeDraft(null);
+        setResumeHint(null);
         setNewNotes("");
         setNewFiles([]);
         setNewWeightKg("");
@@ -1870,16 +1870,10 @@ export default function ClinicaPage() {
                           setNewImagingModality(draft.modality || "RX");
                           setNewImagingBodyPart(draft.bodyPart || "");
                           setResumeHint(
-                            `Bozza trovata per "${draft.fileName}". Riseleziona lo stesso file per riprendere dal punto interrotto.`
+                            `Bozza trovata per "${draft.fileName}". Seleziona il file originale nel campo allegati, se non è già selezionato, poi premi Salva evento.`
                           );
                           setResumeDraft(draft);
-                          setNewFiles([]);
-                          const input = imagingInputRef.current;
-                          if (input) {
-                            input.value = "";
-                            input.scrollIntoView({ block: "center" });
-                            input.click();
-                          }
+                          setSaveErr(null);
                         }}
                       >
                         Riprendi
@@ -1898,7 +1892,7 @@ export default function ClinicaPage() {
             <select
               className={FIELD_CLASS}
               value={newType}
-              onChange={(e) => setNewType(e.target.value as ClinicEventType)}
+              onChange={(e) => { setNewType(e.target.value as ClinicEventType); setResumeDraft(null); setResumeHint(null); }}
               disabled={!canWriteClinicEvents}
             >
               <option value="visit">🩺 Visita</option>
@@ -1989,7 +1983,7 @@ export default function ClinicaPage() {
             {resumeHint ? (
               <div className="mt-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
                 {resumeHint}
-                <button type="button" className="ml-2 underline" onClick={() => { setResumeDraft(null); setResumeHint(null); setNewFiles([]); if (imagingInputRef.current) imagingInputRef.current.value = ""; }}>Annulla ripresa</button>
+                <button type="button" className="ml-2 underline" onClick={(e) => { e.preventDefault(); setResumeDraft(null); setResumeHint(null); setSaveErr(null); }}>Annulla ripresa (nuovo upload)</button>
               </div>
             ) : null}
           </label>
