@@ -254,12 +254,27 @@ export async function POST(req: Request) {
         );
       }
 
-      const eventId = randomUUID();
+      let eventId = randomUUID();
       const fileId = randomUUID();
 
       const safeFileName = sanitizeFileName(originalFileName);
       const storedFileName = `${Date.now()}_${safeFileName}`;
-      const path = `${animalId}/${eventId}/${storedFileName}`;
+      let path = `${animalId}/${eventId}/${storedFileName}`;
+      const resumeUploadId = String(formData.get("resumeUploadId") || "").trim();
+      if (resumeUploadId) {
+        const { data: draft, error } = await supabaseAdmin().from("clinic_imaging_upload_sessions")
+          .select("storage_key,file_name,file_size,file_type")
+          .eq("upload_id", resumeUploadId).eq("created_by_user_id", user.id)
+          .eq("animal_id", animalId).in("status", ["initiated", "uploading"]).maybeSingle();
+        if (error || !draft) return NextResponse.json({ error: "Bozza non disponibile" }, { status: 404 });
+        if (draft.file_name !== originalFileName || Number(draft.file_size) !== size || draft.file_type !== mime)
+          return NextResponse.json({ error: "Il file non corrisponde alla bozza" }, { status: 400 });
+        const segments = String(draft.storage_key || "").split("/");
+        if (segments.length !== 3 || segments[0] !== animalId || !/^[0-9a-f-]{36}$/i.test(segments[1]))
+          return NextResponse.json({ error: "Percorso bozza non valido" }, { status: 400 });
+        path = draft.storage_key;
+        eventId = segments[1];
+      }
 
       const signed = await createSignedUploadUrl({
         path,
