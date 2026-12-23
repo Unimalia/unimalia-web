@@ -6,6 +6,7 @@ type Params = {
   file: File;
   animalId: string;
   finalPath: string;
+  resumeUploadId?: string;
   modality?: string | null;
   bodyPart?: string | null;
   onProgress?: (p: number) => void;
@@ -28,24 +29,27 @@ async function safeJson(res: Response) {
 
 async function retryFetch(fn: () => Promise<Response>, retries = 3) {
   let delay = 1000;
+  let failure = "Errore di rete";
 
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fn();
       if (res.ok) return res;
-    } catch {}
+      failure = `HTTP ${res.status}`;
+    } catch (err) { failure = err instanceof Error ? err.name : "Errore di rete"; }
 
     await new Promise((r) => setTimeout(r, delay));
     delay *= 2;
   }
 
-  throw new Error("Retry failed");
+  throw new Error(`PUT storage fallito dopo ${retries} tentativi: ${failure}`);
 }
 
 export async function multipartUpload({
   file,
   animalId,
   finalPath,
+  resumeUploadId,
   modality,
   bodyPart,
   onProgress,
@@ -71,6 +75,7 @@ export async function multipartUpload({
       modality,
       bodyPart,
       finalPath,
+      resumeUploadId,
     }),
   });
 
@@ -81,6 +86,7 @@ export async function multipartUpload({
   }
 
   const uploadId = String(init.uploadId);
+  if (resumeUploadId && uploadId !== resumeUploadId) throw new Error("Sessione di ripresa non corrispondente");
   const key = String(init.key);
   const totalParts = Number(init.totalParts);
   const resumed = Boolean(init.resumed);
@@ -104,13 +110,16 @@ export async function multipartUpload({
 
   const uploadedParts = new Set<number>(Array.isArray(status?.uploadedPartNumbers) ? status.uploadedPartNumbers : []);
 
+  const partSize = Number(init.partSize || PART_SIZE);
+  if (!Number.isSafeInteger(partSize) || partSize <= 0 || Math.ceil(file.size / partSize) !== totalParts) throw new Error("Dimensioni sessione non coerenti");
+  onProgress?.(Math.round([...uploadedParts].reduce((sum, n) => sum + (Number.isInteger(n) && n > 0 && n <= totalParts ? Math.min(partSize, file.size - (n - 1) * partSize) : 0), 0) / file.size * 100));
   for (let part = 1; part <= totalParts; part++) {
     if (uploadedParts.has(part)) continue;
 
     onStatus?.(`Chunk ${part}/${totalParts}`);
 
-    const start = (part - 1) * PART_SIZE;
-    const end = Math.min(start + PART_SIZE, file.size);
+    const start = (part - 1) * partSize;
+    const end = Math.min(start + partSize, file.size);
     const chunk = file.slice(start, end);
 
     const partUrlResp = await fetch(
@@ -125,7 +134,7 @@ export async function multipartUpload({
     const partUrlJson = await safeJson(partUrlResp);
 
     if (!partUrlResp.ok || !partUrlJson?.url) {
-      throw new Error(partUrlJson?.error || "Errore part-url");
+      throw new Error(`part-url HTTP ${partUrlResp.status}`);
     }
 
     const uploadUrl = String(partUrlJson.url);
@@ -157,7 +166,7 @@ export async function multipartUpload({
     const markJson = await safeJson(markResp);
 
     if (!markResp.ok) {
-      throw new Error(markJson?.error || "Errore mark-part");
+      throw new Error(`mark-part HTTP ${markResp.status}`);
     }
 
     const percent = Math.round((part / totalParts) * 100);
