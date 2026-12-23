@@ -119,6 +119,7 @@ type FilterKey =
 type UploadDraft = {
   uploadId: string;
   fileName: string;
+  fileSize: number;
   modality?: string | null;
   bodyPart?: string | null;
   percent?: number | null;
