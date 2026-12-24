@@ -29,16 +29,27 @@ async function safeJson(res: Response) {
   }
 }
 
-async function retryFetch(fn: () => Promise<Response>, retries = 3) {
+async function waitForConnection(onStatus?: (s: string) => void) {
+  while (!navigator.onLine) {
+    onStatus?.("Connessione assente: ripresa automatica al ritorno della rete…");
+    await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+  }
+}
+
+async function retryFetch(fn: () => Promise<Response>, retries = 3, onStatus?: (s: string) => void) {
   let delay = 1000;
   let failure = "Errore di rete";
 
   for (let i = 0; i < retries; i++) {
+    await waitForConnection(onStatus);
     try {
       const res = await fn();
       if (res.ok) return res;
       failure = `HTTP ${res.status}`;
-    } catch (err) { failure = err instanceof Error ? err.name : "Errore di rete"; }
+    } catch (err) {
+      failure = err instanceof Error ? err.name : "Errore di rete";
+      if (!navigator.onLine) { await waitForConnection(onStatus); i--; continue; }
+    }
 
     await new Promise((r) => setTimeout(r, delay));
     delay *= 2;
@@ -63,6 +74,7 @@ export async function multipartUpload({
 
   onStatus?.("Init upload...");
 
+  await waitForConnection(onStatus);
   const initHeaders = {
     "Content-Type": "application/json",
     ...(await authHeaders()),
@@ -99,12 +111,12 @@ export async function multipartUpload({
 
   onStatus?.(resumed ? "Resume upload..." : "New upload...");
 
-  const statusResp = await fetch(
+  const statusResp = await retryFetch(async () => fetch(
     `/api/clinic/imaging/multipart/status?uploadId=${encodeURIComponent(uploadId)}`,
     {
       headers: await authHeaders(),
     }
-  );
+  ), 3, onStatus);
 
   const status = await safeJson(statusResp);
 
@@ -119,6 +131,7 @@ export async function multipartUpload({
   onProgress?.(Math.round([...uploadedParts].reduce((sum, n) => sum + (Number.isInteger(n) && n > 0 && n <= totalParts ? Math.min(partSize, file.size - (n - 1) * partSize) : 0), 0) / file.size * 100));
   for (let part = 1; part <= totalParts; part++) {
     if (uploadedParts.has(part)) continue;
+    await waitForConnection(onStatus);
     await waitIfPaused?.();
 
     onStatus?.(`Chunk ${part}/${totalParts}`);
@@ -127,46 +140,26 @@ export async function multipartUpload({
     const end = Math.min(start + partSize, file.size);
     const chunk = file.slice(start, end);
 
-    const partUrlResp = await fetch(
-      `/api/clinic/imaging/multipart/part-url?uploadId=${encodeURIComponent(
-        uploadId
-      )}&partNumber=${part}&key=${encodeURIComponent(key)}`,
-      {
-        headers: await authHeaders(),
-      }
-    );
-
-    const partUrlJson = await safeJson(partUrlResp);
-
-    if (!partUrlResp.ok || !partUrlJson?.url) {
-      throw new Error(`part-url HTTP ${partUrlResp.status}`);
-    }
-
-    const uploadUrl = String(partUrlJson.url);
-
-    const uploadResp = await retryFetch(() =>
-      fetch(uploadUrl, {
-        method: "PUT",
-        body: chunk,
-      })
-    );
+    const uploadResp = await retryFetch(async () => {
+      // Obtain a fresh signature after a prolonged offline period.
+      const fresh = await fetch(`/api/clinic/imaging/multipart/part-url?uploadId=${encodeURIComponent(uploadId)}&partNumber=${part}&key=${encodeURIComponent(key)}`, { headers: await authHeaders() });
+      if (!fresh.ok) return fresh;
+      const signed = await safeJson(fresh);
+      if (!signed?.url) throw new Error("URL storage non disponibile");
+      return fetch(String(signed.url), { method: "PUT", body: chunk });
+    }, 3, onStatus);
 
     const etag = uploadResp.headers.get("etag") || "";
 
-    const markHeaders = {
-      "Content-Type": "application/json",
-      ...(await authHeaders()),
-    };
-
-    const markResp = await fetch("/api/clinic/imaging/multipart/mark-part", {
+    const markResp = await retryFetch(async () => fetch("/api/clinic/imaging/multipart/mark-part", {
       method: "POST",
-      headers: markHeaders,
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({
         uploadId,
         partNumber: part,
         etag,
       }),
-    });
+    }), 3, onStatus);
 
     if (!markResp.ok) {
       throw new Error(`mark-part HTTP ${markResp.status}`);
@@ -177,6 +170,7 @@ export async function multipartUpload({
     onProgress?.(percent);
   }
 
+  await waitForConnection(onStatus);
   await waitIfPaused?.();
   onFinalizing?.();
   onStatus?.("Completing...");
