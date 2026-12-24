@@ -476,6 +476,19 @@ export default function ClinicaPage() {
   const [uploadPhase, setUploadPhase] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [uploadPauseState, setUploadPauseState] = useState<"off" | "running" | "requested" | "paused">("off");
+  const pauseRequested = useRef(false);
+  const pauseRelease = useRef<(() => void) | null>(null);
+  const releaseUploadPause = useCallback(() => {
+    pauseRequested.current = false;
+    pauseRelease.current?.();
+    pauseRelease.current = null;
+  }, []);
+  const waitIfUploadPaused = useCallback(async () => {
+    if (!pauseRequested.current) return;
+    setUploadPauseState("paused");
+    await new Promise<void>((resolve) => { pauseRelease.current = resolve; });
+  }, []);
 
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [verifyErr, setVerifyErr] = useState<string | null>(null);
@@ -1010,6 +1023,7 @@ export default function ClinicaPage() {
         setUploadPhase("Caricamento file su storage…");
 
         try {
+          setUploadPauseState("running");
           await multipartUpload({
             file,
             animalId: String(id),
@@ -1017,6 +1031,8 @@ export default function ClinicaPage() {
             resumeUploadId: resumeDraft?.uploadId,
             modality: newImagingModality,
             bodyPart: newImagingBodyPart.trim() || null,
+            waitIfPaused: waitIfUploadPaused,
+            onFinalizing: () => setUploadPauseState("off"),
             onProgress: (p) => setUploadProgress(p),
             onStatus: (msg) => setUploadStatus(msg),
           });
@@ -1206,6 +1222,8 @@ export default function ClinicaPage() {
       setUploadProgress(0);
       setUploadStatus("");
     } finally {
+      releaseUploadPause();
+      setUploadPauseState("off");
       setSaving(false);
       setUploadPhase(null);
     }
@@ -2147,7 +2165,7 @@ export default function ClinicaPage() {
                   : "Salva evento"}
             </button>
 
-            {saving && (uploadStatus || uploadProgress > 0) ? (
+            {saving && (uploadStatus || uploadProgress > 0 || uploadPauseState !== "off") ? (
               <div className="mt-3 space-y-2">
                 {uploadStatus ? (
                   <div className="text-xs font-medium text-[#5f708a]">{uploadStatus}</div>
@@ -2161,6 +2179,24 @@ export default function ClinicaPage() {
                 </div>
 
                 <div className="text-[11px] text-[#6f7d91]">{uploadProgress}%</div>
+                {uploadPauseState !== "off" ? (
+                  <div className="space-y-2">
+                    <button type="button" className="rounded-full border border-[#d7dfe9] bg-white px-4 py-2 text-sm font-semibold text-[#30486f]"
+                      onClick={() => {
+                        if (uploadPauseState === "running") {
+                          pauseRequested.current = true;
+                          setUploadPauseState("requested");
+                        } else {
+                          releaseUploadPause();
+                          setUploadPauseState("running");
+                        }
+                      }}>
+                      {uploadPauseState === "running" ? "Pausa" : "Riprendi"}
+                    </button>
+                    {uploadPauseState === "requested" ? <p className="text-xs">Pausa richiesta: attendo la conferma del chunk in corso.</p> : null}
+                    {uploadPauseState === "paused" ? <p className="text-xs">Upload in pausa. Il file rimane disponibile finché questa pagina resta aperta.</p> : null}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>
