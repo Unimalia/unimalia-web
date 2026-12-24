@@ -93,6 +93,43 @@ export default async function ProDashboardPage({
     category = professional?.category ?? null;
   }
 
+  // Informational upload ledger, not a physical storage or billing meter.
+  const clinicUsage: { name: string; bytes: number; count: number }[] = [];
+  let clinicUsageError = false;
+  if (user) {
+    const { data: memberships, error: membershipError } = await admin
+      .from("organization_members")
+      .select("organization_id")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .in("role", ["org_owner", "vet"]);
+    clinicUsageError = !!membershipError;
+    if (!membershipError) {
+      for (const orgId of new Set((memberships ?? []).map((m) => String(m.organization_id)).filter(Boolean))) {
+        const { data: org, error: orgError } = await admin.from("organizations").select("name").eq("id", orgId).maybeSingle();
+        if (orgError || !org) { clinicUsageError = true; continue; }
+        const sizes = new Map<string, number>();
+        let failed = false;
+        for (let offset = 0; ; offset += 500) {
+          const { data: uploads, error } = await admin.from("clinic_imaging_uploads")
+            .select("file_id,file_size")
+            .eq("organization_id", orgId).eq("status", "completed")
+            .order("file_id", { ascending: true }).range(offset, offset + 499);
+          if (error) { failed = true; break; }
+          for (const row of uploads ?? []) {
+            const size = Number(row.file_size);
+            if (!row.file_id || row.file_size == null || !Number.isSafeInteger(size) || size < 0) { failed = true; break; }
+            const key = String(row.file_id);
+            sizes.set(key, Math.max(sizes.get(key) ?? 0, size));
+          }
+          if (failed || !uploads || uploads.length < 500) break;
+        }
+        if (failed) { clinicUsageError = true; continue; }
+        clinicUsage.push({ name: String(org.name || "Clinica"), bytes: Array.from(sizes.values()).reduce((a,b) => a+b, 0), count: sizes.size });
+      }
+    }
+  }
+
   const roleLabel = categoryLabel(category, isVet);
   const vetinfoConfigured = isVetinfoConfigured();
 
@@ -161,6 +198,21 @@ export default async function ProDashboardPage({
             </div>
           </div>
         </section>
+
+        {clinicUsage.length > 0 || clinicUsageError ? (
+          <section className="mt-6 rounded-[2rem] border border-[#e3e9f0] bg-white p-6">
+            <h2 className="text-xl font-semibold text-[#30486f]">Consumo imaging per clinica</h2>
+            {clinicUsage.map((usage, index) => (
+              <div key={index} className="mt-4">
+                <p className="text-sm font-semibold text-[#30486f]">{usage.name}</p>
+                <p className="text-2xl font-semibold text-[#30486f]">{(usage.bytes / 1_000_000_000).toLocaleString("it-IT", { maximumFractionDigits: 6 })} GB</p>
+                <p className="text-xs text-[#5f708a]">{usage.count} file registrati come completati</p>
+              </div>
+            ))}
+            {clinicUsageError ? <p className="mt-2 text-sm text-amber-800">Dati di consumo non completamente disponibili.</p> : null}
+            <p className="mt-3 text-xs text-[#5f708a]">Totale storico degli upload imaging attribuiti alla struttura, non fatturabile. Esclude upload senza clinica associata, altri allegati e backup; non sottrae file eliminati.</p>
+          </section>
+        ) : null}
 
         {showPendingBanner ? (
           <div className="mt-6 rounded-[2rem] border border-amber-200 bg-[linear-gradient(180deg,#fffaf0_0%,#ffffff_100%)] p-6 shadow-[0_14px_40px_rgba(42,56,86,0.05)]">
