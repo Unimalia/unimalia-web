@@ -9,6 +9,8 @@ type Params = {
   resumeUploadId?: string;
   modality?: string | null;
   bodyPart?: string | null;
+  waitIfPaused?: () => Promise<void>;
+  onFinalizing?: () => void;
   onProgress?: (p: number) => void;
   onStatus?: (s: string) => void;
 };
@@ -52,6 +54,8 @@ export async function multipartUpload({
   resumeUploadId,
   modality,
   bodyPart,
+  waitIfPaused,
+  onFinalizing,
   onProgress,
   onStatus,
 }: Params) {
@@ -115,6 +119,7 @@ export async function multipartUpload({
   onProgress?.(Math.round([...uploadedParts].reduce((sum, n) => sum + (Number.isInteger(n) && n > 0 && n <= totalParts ? Math.min(partSize, file.size - (n - 1) * partSize) : 0), 0) / file.size * 100));
   for (let part = 1; part <= totalParts; part++) {
     if (uploadedParts.has(part)) continue;
+    await waitIfPaused?.();
 
     onStatus?.(`Chunk ${part}/${totalParts}`);
 
@@ -163,16 +168,17 @@ export async function multipartUpload({
       }),
     });
 
-    const markJson = await safeJson(markResp);
-
     if (!markResp.ok) {
       throw new Error(`mark-part HTTP ${markResp.status}`);
     }
 
-    const percent = Math.round((part / totalParts) * 100);
+    uploadedParts.add(part);
+    const percent = Math.round([...uploadedParts].reduce((sum, n) => sum + (Number.isInteger(n) && n > 0 && n <= totalParts ? Math.min(partSize, file.size - (n - 1) * partSize) : 0), 0) / file.size * 100);
     onProgress?.(percent);
   }
 
+  await waitIfPaused?.();
+  onFinalizing?.();
   onStatus?.("Completing...");
 
   const completeHeaders = {
