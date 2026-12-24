@@ -1556,6 +1556,24 @@ export default function ClinicaPage() {
   }, [groupedEvents, shownEventIds]);
 
   const hasMore = flattenedShownEvents.length < filteredEvents.length;
+  const imagingUsage = useMemo(() => {
+    const sizes = new Map<string, number>();
+    let unknown = 0;
+    for (const event of events) {
+      const files = event.meta?.imaging?.files;
+      if (!Array.isArray(files)) continue;
+      for (const file of files) {
+        const key = file?.path || file?.id;
+        const size = file?.size;
+        if (!key || typeof size !== "number" || !Number.isSafeInteger(size) || size < 0) {
+          unknown++;
+          continue;
+        }
+        sizes.set(key, Math.max(sizes.get(key) || 0, size));
+      }
+    }
+    return { bytes: Array.from(sizes.values()).reduce((sum, size) => sum + size, 0), count: sizes.size, unknown };
+  }, [events]);
   const canSave = canWriteClinicEvents && !saving && !!newDate && !!newType && !!operatorSession?.id;
 
   const detailInitialSnapshot = useMemo(() => {
@@ -1835,6 +1853,19 @@ export default function ClinicaPage() {
           Nessun operatore attivo su questa postazione. Apri il menu professionisti e attiva
           l’operatore con PIN prima di creare, modificare o validare eventi.
         </div>
+      ) : null}
+
+      {!eventsLoading && !eventsErr ? (
+        <SectionCard title="Spazio imaging" subtitle="Dimensioni registrate dei file imaging nella cartella di questo animale.">
+          <div className="text-2xl font-semibold text-[#30486f]">
+            {(imagingUsage.bytes / 1_000_000_000).toLocaleString("it-IT", { maximumFractionDigits: 6 })} GB
+          </div>
+          <p className="mt-1 text-xs text-[#6f7d91]">
+            {imagingUsage.count} file con dimensione nota · {imagingUsage.bytes.toLocaleString("it-IT")} byte
+            {imagingUsage.unknown > 0 ? ` · ${imagingUsage.unknown} riferimenti senza dimensione verificabile` : ""}
+          </p>
+          <p className="mt-1 text-xs text-[#6f7d91]">Indicatore informativo, non fatturabile. Esclude bozze, allegati non imaging e backup.</p>
+        </SectionCard>
       ) : null}
 
       <SectionCard
