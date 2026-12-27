@@ -6,7 +6,9 @@ const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD || "";
 const PROFESSIONAL_EMAIL = process.env.E2E_PROFESSIONAL_EMAIL || "";
 const PROFESSIONAL_PASSWORD = process.env.E2E_PROFESSIONAL_PASSWORD || "";
 
-test.describe("UNIMALIA Core E2E - Pre-Produzione", () => {
+// These scenarios are specifications, not passing tests. Enable each only after
+// completing fixtures, actions and assertions against isolated staging.
+test.describe.fixme("UNIMALIA Core E2E - Pre-Produzione (incomplete)", () => {
   test.beforeEach(async ({ page }) => {
     // TODO: setup dati di test puliti
   });
