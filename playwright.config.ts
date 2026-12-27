@@ -1,7 +1,11 @@
-// playwright.config.ts
 import { defineConfig } from "@playwright/test";
 import dotenv from "dotenv";
-dotenv.config({ path: ".env", override: true });
+import { isolatedE2ETarget } from "./e2e/helpers/staging-target";
+
+// Existing environment variables take precedence; do not silently override
+// a CI safety setting with a developer's .env.
+dotenv.config({ path: ".env", override: false });
+const target = isolatedE2ETarget(process.env);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,18 +13,20 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   retries: 1,
   use: {
-    baseURL: process.env.E2E_BASE_URL || "http://localhost:3000",
+    baseURL: target.baseURL,
     headless: true,
-    trace: "on-first-retry",
-    screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // These suites may contain synthetic clinical data and credentials in traces.
+    // Keep diagnostic output disabled by default.
+    trace: "off",
+    screenshot: "off",
+    video: "off",
   },
-  reporter: [["list"], ["html", { open: "never" }]],
-
-  webServer: {
-    command: "npm run dev -- --port 3000",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 120_000
-  }
+  reporter: [["list"]],
+  webServer: target.local ? {
+    command: "npm run dev -- --port " + (new URL(target.baseURL).port || "80"),
+    url: target.baseURL,
+    // Existing processes may have been started with production environment variables.
+    reuseExistingServer: false,
+    timeout: 120_000,
+  } : undefined,
 });

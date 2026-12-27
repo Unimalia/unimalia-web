@@ -41,13 +41,9 @@ test("Login + open Adotta", async ({ page }) => {
   }
 
   const status = authRes.status();
-  let bodyText = "";
-  try {
-    bodyText = await authRes.text();
-  } catch {}
 
   if (status >= 400) {
-    throw new Error(`Supabase auth FAIL (HTTP ${status}). Body: ${bodyText}`);
+    throw new Error(`Supabase auth FAIL (HTTP ${status}).`);
   }
 
   await page.waitForTimeout(500);

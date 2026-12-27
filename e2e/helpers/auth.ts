@@ -24,13 +24,11 @@ async function isLoggedUI(page: Page, email: string) {
   const logoutLink = page.getByRole("link", { name: /esci/i }).first();
   const logoutBtn = page.getByRole("button", { name: /esci/i }).first();
   const emailText = page.getByText(email, { exact: false }).first();
-  const profileName = page.getByText(/valentino panella/i).first();
 
   const checks = [
     logoutLink.isVisible().catch(() => false),
     logoutBtn.isVisible().catch(() => false),
     emailText.isVisible().catch(() => false),
-    profileName.isVisible().catch(() => false),
   ];
 
   const results = await Promise.all(checks);
@@ -65,7 +63,7 @@ export async function loginIfNeeded(page: Page) {
     (el: HTMLInputElement) => el.checkValidity?.() ?? true
   );
   if (!emailValid) {
-    throw new Error(`Email non valida per HTML5: ${JSON.stringify(email)} (spazi o caratteri strani?)`);
+    throw new Error("Email non valida per HTML5 (spazi o caratteri strani?)");
   }
 
   let tokenStatus: number | null = null;
@@ -87,11 +85,8 @@ export async function loginIfNeeded(page: Page) {
 
   const ok = await isLoggedUI(page, email);
   if (!ok) {
-    const bodyText = await page.locator("body").innerText().catch(() => "");
     throw new Error(
-      `Login non confermato su ${page.url()}\n` +
-        `Chiamata /auth/v1/token: ${tokenStatus === null ? "NON intercettata" : "HTTP " + tokenStatus}\n\n` +
-        `Testo pagina (estratto):\n${bodyText.slice(0, 1200)}`
+      `Login non confermato. Chiamata /auth/v1/token: ${tokenStatus === null ? "NON intercettata" : "HTTP " + tokenStatus}`
     );
   }
 }

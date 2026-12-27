@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
+
+const { outputText } = ts.transpileModule(
+  readFileSync(new URL("../e2e/helpers/staging-target.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.ESNext } },
+);
+const { isolatedE2ETarget } = await import("data:text/javascript;base64," + Buffer.from(outputText).toString("base64"));
+const local = {
+  E2E_STAGING_CONFIRMED: "synthetic-only",
+  E2E_BASE_URL: "http://localhost:3000",
+  E2E_STAGING_SUPABASE_URL: "http://127.0.0.1:54321",
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+  SUPABASE_URL: "http://127.0.0.1:54321",
+};
+const stage = {
+  ...local,
+  E2E_BASE_URL: "https://staging.unimalia.it",
+  E2E_STAGING_SUPABASE_URL: "https://syntheticproject.supabase.co",
+  NEXT_PUBLIC_SUPABASE_URL: "https://syntheticproject.supabase.co",
+  SUPABASE_URL: "https://syntheticproject.supabase.co",
+};
+
+test("E2E defaults fail closed without explicit staging confirmation", () => {
+  assert.throws(() => isolatedE2ETarget({}), /disabled/);
+  assert.throws(() => isolatedE2ETarget({...local, E2E_STAGING_CONFIRMED: ""}), /disabled/);
+  assert.throws(() => isolatedE2ETarget({...local, E2E_BASE_URL: undefined}), /required/);
+});
+test("local and dedicated remote staging targets are accepted", () => {
+  assert.deepEqual(isolatedE2ETarget(local), { baseURL: "http://localhost:3000", local: true });
+  assert.deepEqual(isolatedE2ETarget(stage), { baseURL: "https://staging.unimalia.it", local: false });
+});
+test("production aliases, arbitrary previews, redirects disguised as URLs and credentials are rejected", () => {
+  for (const url of ["https://unimalia.it", "https://www.unimalia.it", "https://unimalia-web.vercel.app",
+    "https://staging.unimalia.it.example.com", "https://staging.unimalia.it/path", "http://staging.unimalia.it",
+    "https://user:pass@staging.unimalia.it", "https://staging.unimalia.it:444"]) {
+    assert.throws(() => isolatedE2ETarget({...stage, E2E_BASE_URL: url}));
+  }
+});
+test("production, mismatched and unavailable Supabase settings reject E2E", () => {
+  const prod = "https://pypyiowibataqzrpzrzo.supabase.co";
+  assert.throws(() => isolatedE2ETarget({...stage, E2E_STAGING_SUPABASE_URL: prod, NEXT_PUBLIC_SUPABASE_URL: prod, SUPABASE_URL: prod}), /production/);
+  assert.throws(() => isolatedE2ETarget({...stage, NEXT_PUBLIC_SUPABASE_URL: prod}), /does not match/);
+  assert.throws(() => isolatedE2ETarget({...stage, SUPABASE_URL: undefined}), /required/);
+  assert.throws(() => isolatedE2ETarget({...local, E2E_BASE_URL: stage.E2E_BASE_URL}), /local Supabase/);
+});
