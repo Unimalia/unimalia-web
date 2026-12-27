@@ -1,5 +1,7 @@
 "use client";
 
+import { hasTrustedVetRole as isVetUser, hasTrustedProfessionalRole as isProfessionalEnabled } from "@/lib/authRoles";
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,46 +54,7 @@ function getErrorMessage(error: unknown) {
   return "Errore inatteso.";
 }
 
-function isProfessionalEnabled(
-  user:
-    | {
-        app_metadata?: Record<string, unknown> | null;
-        user_metadata?: Record<string, unknown> | null;
-      }
-    | null
-    | undefined
-) {
-  if (!user) return false;
 
-  return Boolean(
-    user.app_metadata?.is_professional === true ||
-      user.user_metadata?.is_professional === true
-  );
-}
-
-function isVetUser(
-  user:
-    | {
-        email?: string | null;
-        app_metadata?: Record<string, unknown> | null;
-        user_metadata?: Record<string, unknown> | null;
-      }
-    | null
-    | undefined
-) {
-  if (!user) return false;
-
-  const email = String(user.email || "").toLowerCase().trim();
-  if (email === "valentinotwister@hotmail.it") return true;
-
-  return Boolean(
-    user.app_metadata?.is_vet === true ||
-      user.user_metadata?.is_vet === true ||
-      user.app_metadata?.professional_type === "veterinarian" ||
-      user.user_metadata?.professional_type === "veterinarian" ||
-      user.user_metadata?.is_veterinarian === true
-  );
-}
 
 function Badge({
   children,

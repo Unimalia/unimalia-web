@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Script from "next/script";
 import { SEO_CITIES, getSeoCityBySlug } from "@/lib/seo/cities";
 
-const SITE_URL = "https://www.unimalia.it";
+const SITE_URL = "https://unimalia.it";
 
 type PageProps = {
   params: Promise<{

@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata = {
+  alternates: { canonical: "/adotta" },
   title: "Adozioni",
   description:
     "Area adozioni UNIMALIA: spazio dedicato alle associazioni per pubblicare animali adottabili in modo ordinato, con identità animale digitale e ricerca tramite filtri.",

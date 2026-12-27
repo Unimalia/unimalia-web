@@ -16,52 +16,24 @@ const nextConfig: NextConfig = {
       { key: "Cross-Origin-Resource-Policy", value: "same-site" },
     ];
 
+    const noindex = { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" };
+    const privateCache = { key: "Cache-Control", value: "private, no-store, max-age=0" };
+    const permissions = (camera = false) => ({
+      key: "Permissions-Policy",
+      value: `geolocation=(), microphone=(), camera=${camera ? "(self)" : "()" }, usb=(), payment=(), browsing-topics=()`,
+    });
+
     return [
-      {
-        source: "/e/:path*",
-        headers: [
-          ...commonSecurityHeaders,
-          {
-            key: "Permissions-Policy",
-            value:
-              "geolocation=(), microphone=(), camera=(), usb=(), payment=()",
-          },
-          {
-            key: "Cache-Control",
-            value: "private, no-store, max-age=0",
-          },
-          {
-            key: "Pragma",
-            value: "no-cache",
-          },
-          {
-            key: "X-Robots-Tag",
-            value: "noindex, nofollow, noarchive, nosnippet",
-          },
-        ],
-      },
-      {
-        source: "/professionisti/:path*",
-        headers: [
-          ...commonSecurityHeaders,
-          {
-            key: "Permissions-Policy",
-            value:
-              "geolocation=(), microphone=(), camera=(self), usb=(self), payment=()",
-          },
-        ],
-      },
-      {
-        source: "/(.*)",
-        headers: [
-          ...commonSecurityHeaders,
-          {
-            key: "Permissions-Policy",
-            value:
-              "geolocation=(), microphone=(), camera=(), usb=(), payment=()",
-          },
-        ],
-      },
+      { source: "/(.*)", headers: [...commonSecurityHeaders, { key: "X-Content-Type-Options", value: "nosniff" }, permissions()] },
+      ...["/e/:path*", "/a/:path*", "/emergency/:path*", "/azione/:path*", "/claim/:path*", "/verifica/:path*", "/messaggi-protetti/:path*", "/gestisci-annuncio/:path*", "/identita/:path*", "/animali/:path*", "/profilo/:path*", "/superadmin/:path*", "/billing/:path*", "/miei-annunci/:path*", "/i-miei-annunci/:path*"].map(source => ({
+        source, headers: [noindex, privateCache],
+      })),
+      ...["/login", "/auth/:path*", "/smarrimenti/nuovo", "/trovati/nuovo", "/smarrimento", "/smarrimenti/miei", "/api/:path*", "/professionisti/:path*"].map(source => ({
+        source, headers: [noindex],
+      })),
+      { source: "/professionisti/veterinario/:city", headers: [{ key: "X-Robots-Tag", value: "index, follow" }] },
+      { source: "/professionisti/scansiona/:path*", headers: [permissions(true)] },
+      { source: "/scansiona/:path*", headers: [permissions(true), noindex, privateCache] },
     ];
   },
 };

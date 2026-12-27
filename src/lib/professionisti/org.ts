@@ -45,5 +45,15 @@ export async function getProfessionalOrgId(userId: string): Promise<string | nul
     return null;
   }
 
-  return organizationResult.data.id;
+  const membershipResult = await admin
+    .from("organization_members")
+    .select("organization_id")
+    .eq("user_id", normalizedUserId)
+    .eq("organization_id", organizationResult.data.id)
+    .eq("status", "active")
+    .in("role", ["org_owner", "vet", "assistant", "front_desk"])
+    .maybeSingle<{ organization_id: string }>();
+
+  if (membershipResult.error) throw membershipResult.error;
+  return membershipResult.data?.organization_id ?? null;
 }

@@ -1,3 +1,4 @@
+import { hasTrustedVetRole as isVetUser } from "@/lib/authRoles";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { requireOwnerOrGrant } from "@/lib/server/requireOwnerOrGrant";
@@ -44,15 +45,6 @@ type AnimalClinicEventRow = {
 
 type RequireOwnerOrGrantClient = Parameters<typeof requireOwnerOrGrant>[0];
 
-function isVetUser(user: {
-  email?: string | null;
-  app_metadata?: Record<string, unknown> | null;
-  user_metadata?: Record<string, unknown> | null;
-}) {
-  const email = String(user?.email || "").toLowerCase().trim();
-  if (email === "valentinotwister@hotmail.it") return true;
-  return Boolean(user?.app_metadata?.is_vet || user?.user_metadata?.is_vet);
-}
 
 function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Cookie Policy", description: "Informativa sull’utilizzo dei cookie di UNIMALIA.", alternates: { canonical: "/cookie" } };
+
 export default function CookiePage() {
   return (
     <main className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_42%,#f6f9fc_100%)]">

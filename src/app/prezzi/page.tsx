@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Prezzi UNIMALIA – Piani owner e Premium",
+  alternates: { canonical: "/prezzi" },
+  title: "Prezzi – Piani owner e Premium",
   description:
     "Scopri i piani UNIMALIA per proprietari di animali: versione base gratuita, piano Premium e confronto completo delle funzionalità.",
 };

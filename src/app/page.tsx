@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "UNIMALIA | Infrastruttura digitale per il mondo animale",
+  title: { absolute: "UNIMALIA | Infrastruttura digitale per il mondo animale" },
   description:
     "UNIMALIA unisce identità animale, dati clinici, smarrimenti, ritrovamenti e connessione tra proprietari, veterinari e professionisti del mondo pet.",
   alternates: {
