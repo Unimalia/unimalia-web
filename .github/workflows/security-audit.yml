@@ -29,6 +29,6 @@ jobs:
       - name: Type check
         if: always() && !cancelled() && github.event_name != 'schedule'
         run: npx --no-install tsc --noEmit
-      - name: Authorization regression tests
+      - name: Authorization and imaging regression tests
         if: always() && !cancelled() && github.event_name != 'schedule'
-        run: node --test tests/auth-roles.test.mjs
+        run: node --test tests/*.test.mjs
