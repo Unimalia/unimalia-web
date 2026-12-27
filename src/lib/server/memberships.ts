@@ -1,37 +1,20 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { OrgMembership, OrgMemberRole, OrgMemberStatus } from "@/lib/org-membership";
+import { OrgMembership, OrgMemberRole } from "@/lib/org-membership";
 import { getCurrentUserEmailOrThrow } from "@/lib/server/session";
 
 type MembershipRow = {
   organization_id: string;
   role: string | null;
-  status: string | null;
-  is_default: boolean | null;
-  organizations: { id: string; name: string }[] | null;
+  active: boolean;
+  organizations: { id: string; name: string } | { id: string; name: string }[] | null;
 };
 
-function toOrgMemberRole(role: string | null): OrgMemberRole {
-  const normalized = (role ?? "").toLowerCase().trim();
-
-  if (normalized === "org_owner") return "org_owner";
-  if (normalized === "vet") return "vet";
-  if (normalized === "assistant") return "assistant";
-  if (normalized === "front_desk") return "front_desk";
-
-  // fallback sicuro
-  return "assistant";
-}
-
-function toOrgMemberStatus(status: string | null): OrgMemberStatus {
-  const normalized = (status ?? "").toLowerCase().trim();
-
-  if (normalized === "active") return "active";
-  if (normalized === "invited") return "invited";
-  if (normalized === "suspended") return "suspended";
-
-  return "suspended";
+function toOrgMemberRole(role: string | null): OrgMemberRole | null {
+  // Match the same explicit allowlist used by the clinic authorization query.
+  if (role === "org_owner" || role === "vet" || role === "assistant" || role === "front_desk") return role;
+  return null;
 }
 
 export async function getUserMemberships(): Promise<OrgMembership[]> {
@@ -53,14 +36,14 @@ export async function getUserMemberships(): Promise<OrgMembership[]> {
     .select(`
       organization_id,
       role,
-      status,
-      is_default,
+      active,
       organizations (
         id,
         name
       )
     `)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .order("organization_id", { ascending: true });
 
   if (error) {
     throw new Error("MEMBERSHIP_QUERY_FAILED");
@@ -68,11 +51,21 @@ export async function getUserMemberships(): Promise<OrgMembership[]> {
 
   const rows = (data ?? []) as MembershipRow[];
 
-  return rows.map((row) => ({
-    organizationId: row.organization_id,
-    organizationName: row.organizations?.[0]?.name ?? "",
-    memberRole: toOrgMemberRole(row.role),
-    status: toOrgMemberStatus(row.status),
-    isDefault: row.is_default ?? false,
-  }));
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    counts.set(row.organization_id, (counts.get(row.organization_id) ?? 0) + 1);
+  }
+  return rows.flatMap((row): OrgMembership[] => {
+    const role = toOrgMemberRole(row.role);
+    const org = Array.isArray(row.organizations) ? row.organizations[0] : row.organizations;
+    if (!role || !org || org.id !== row.organization_id || counts.get(row.organization_id) !== 1) return [];
+    return [{
+      organizationId: row.organization_id,
+      organizationName: org.name,
+      memberRole: role,
+      status: row.active === true ? "active" : "suspended",
+      // is_default_validator is a clinical validation flag, not a preferred organization.
+      isDefault: false,
+    }];
+  });
 }
