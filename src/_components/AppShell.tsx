@@ -8,6 +8,7 @@ import AppShellClient from "./AppShellClient";
 type NavItem = { href: string; label: string };
 
 const nav: NavItem[] = [
+  { href: "/chi-siamo", label: "Chi siamo" },
   { href: "/smarrimenti", label: "Smarrimenti" },
   { href: "/trovati", label: "Trovati / Avvistati" },
   { href: "/lieti-fine", label: "Lieti Fine" },
@@ -109,6 +110,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div>
               <p className="text-sm font-semibold text-zinc-900">Informazioni</p>
               <div className="mt-4 flex flex-col gap-3 text-sm text-[#5f708a]">
+                <Link className="transition hover:text-[#30486f]" href="/chi-siamo">
+                  Chi siamo
+                </Link>
                 <Link className="transition hover:text-[#30486f]" href="/privacy">
                   Privacy
                 </Link>

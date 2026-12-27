@@ -411,6 +411,7 @@ export default function HomePage() {
                 className="flex flex-wrap items-center gap-x-6 gap-y-3"
                 aria-label="Navigazione principale"
               >
+                <NavLink href="/chi-siamo">Chi siamo</NavLink>
                 <NavLink href="/smarrimenti">Smarrimenti</NavLink>
                 <NavLink href="/trovati">Trovati / Avvistati</NavLink>
                 <NavLink href="/lieti-fine">Lieti Fine</NavLink>

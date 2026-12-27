@@ -163,6 +163,7 @@ export default function ScopriUnimaliaPage() {
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <PrimaryButton href="/identita/nuovo">Crea identità animale</PrimaryButton>
+              <SecondaryButton href="/chi-siamo">Chi siamo</SecondaryButton>
               <SecondaryButton href="/professionisti/login">Entra nel Portale Professionisti</SecondaryButton>
               <SecondaryButton href="/smarrimenti/nuovo">Segnala smarrimento</SecondaryButton>
             </div>

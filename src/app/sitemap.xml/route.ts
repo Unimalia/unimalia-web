@@ -27,6 +27,7 @@ const BASE_URLS: SitemapUrl[] = [
   { path: "/lieti-fine", changefreq: "weekly", priority: "0.80" },
   { path: "/adotta", changefreq: "daily", priority: "0.90" },
 
+  { path: "/chi-siamo", changefreq: "monthly", priority: "0.80" },
   { path: "/prezzi", changefreq: "monthly", priority: "0.75" },
   { path: "/scopri-unimalia", changefreq: "weekly", priority: "0.85" },
   { path: "/servizi", changefreq: "weekly", priority: "0.85" },
