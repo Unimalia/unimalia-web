@@ -4,7 +4,7 @@ export const metadata = {
   alternates: { canonical: "/prezzi" },
   title: "Prezzi – Piani owner e Premium",
   description:
-    "Scopri i piani UNIMALIA per proprietari di animali: versione base gratuita, piano Premium e confronto completo delle funzionalità.",
+    "Referti via email anche senza abbonamento: scopri il piano Premium UNIMALIA, pensato per consultare lo storico clinico del tuo animale in un solo posto.",
 };
 
 const comparisonRows = [
@@ -14,7 +14,7 @@ const comparisonRows = [
     premium: true,
   },
   {
-    label: "Scheda animale sempre accessibile",
+    label: "Scheda anagrafica dell’animale",
     free: true,
     premium: true,
   },
@@ -24,22 +24,32 @@ const comparisonRows = [
     premium: true,
   },
   {
-    label: "Referti ricevuti via email",
+    label: "Referti e aggiornamenti ricevuti via email",
     free: true,
     premium: true,
   },
   {
-    label: "Archivio più ordinato e consultabile",
+    label: "Link temporanei per scaricare gli allegati disponibili",
+    free: true,
+    premium: true,
+  },
+  {
+    label: "Archivio clinico alimentato dai veterinari secondo i tempi di conservazione",
+    free: true,
+    premium: true,
+  },
+  {
+    label: "Consultazione autonoma dell’archivio clinico online",
     free: false,
     premium: true,
   },
   {
-    label: "Timeline completa dei contenuti ricevuti",
+    label: "Storico cronologico dei documenti conservati",
     free: false,
     premium: true,
   },
   {
-    label: "Esperienza più completa per la continuità dell’animale",
+    label: "Recupero dei referti precedenti ancora in archivio",
     free: false,
     premium: true,
   },
@@ -49,12 +59,7 @@ const comparisonRows = [
     premium: true,
   },
   {
-    label: "Accesso alle funzioni owner più avanzate",
-    free: false,
-    premium: true,
-  },
-  {
-    label: "Priorità sulle evoluzioni future dedicate agli owner",
+    label: "Download autonomo dei documenti conservati",
     free: false,
     premium: true,
   },
@@ -87,20 +92,22 @@ export default function PrezziPage() {
             </div>
 
             <h1 className="mt-4 text-4xl font-semibold tracking-tight text-[#30486f] sm:text-5xl">
-              Prezzi chiari, valore reale per chi vive ogni giorno con il proprio animale
+              Il veterinario ti invia i referti. Con Premium, li ritrovi quando ti servono.
             </h1>
 
             <p className="mt-5 max-w-2xl text-base leading-8 text-[#55657d] sm:text-lg">
-              UNIMALIA è utile fin da subito anche senza abbonamento. Con il piano Premium,
-              l’esperienza owner diventa più completa, più ordinata e più evoluta.
+              La ricezione dei referti tramite UNIMALIA non richiede un abbonamento. Il piano Premium è pensato per consultare lo storico
+              clinico del tuo animale senza dover cercare tra vecchie email, documenti e chiavette USB.
             </p>
+
+            <p className="mt-3 text-sm text-[#5f708a]">Premium in preparazione. Nessun acquisto da questa pagina.</p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
-                href="/login"
+                href="#premium"
                 className="inline-flex items-center justify-center rounded-full bg-[#30486f] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(48,72,111,0.18)] transition hover:bg-[#263b59]"
               >
-                Attiva Premium
+                Scopri il piano Premium
               </Link>
 
               <Link
@@ -119,13 +126,13 @@ export default function PrezziPage() {
               </div>
 
               <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#30486f]">
-                Il piano pensato per chi vuole più ordine, continuità e valore
+                Un solo archivio, anche quando cambi veterinario
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-[#55657d]">
-                Identità animale, documenti, referti, storico e strumenti evoluti: il piano owner
-                Premium è pensato per trasformare UNIMALIA in uno spazio più completo e più utile
-                nel tempo.
+                I documenti registrati dai veterinari restano associati all’animale secondo i tempi di
+                conservazione previsti, indipendentemente dal piano. Con Premium potrai consultarli
+                direttamente, mentre un veterinario autorizzato potrà accedere secondo i propri permessi.
               </p>
             </div>
 
@@ -167,37 +174,37 @@ export default function PrezziPage() {
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                  Per iniziare con UNIMALIA e avere subito accesso alle funzionalità essenziali.
+                  Ricevi gli aggiornamenti e conserva personalmente i documenti che scarichi.
                 </p>
 
                 <ul className="mt-6 space-y-3 text-sm leading-7 text-[#55657d]">
                   <li>• Identità animale digitale</li>
-                  <li>• Scheda animale sempre accessibile</li>
+                  <li>• Scheda anagrafica dell’animale</li>
                   <li>• Informazioni essenziali organizzate</li>
-                  <li>• Referti ricevuti via email</li>
+                  <li>• Referti e aggiornamenti ricevuti via email</li>
+                  <li>• Link temporanei per scaricare gli allegati disponibili</li>
                 </ul>
               </div>
 
-              <div className="rounded-[28px] border border-[#30486f] bg-[linear-gradient(180deg,#30486f_0%,#263b59_100%)] p-6 text-white shadow-[0_18px_40px_rgba(48,72,111,0.22)] sm:p-8">
+              <div id="premium" className="scroll-mt-24 rounded-[28px] border border-[#30486f] bg-[linear-gradient(180deg,#30486f_0%,#263b59_100%)] p-6 text-white shadow-[0_18px_40px_rgba(48,72,111,0.22)] sm:p-8">
                 <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/85">
                   Piano Premium
                 </div>
 
                 <h2 className="mt-4 text-2xl font-semibold">
-                  6€ / anno
+                  6 € / anno
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-white/80">
-                  Meno di 50 centesimi al mese per un’esperienza owner più completa, più ordinata e
-                  più ricca di valore.
+                  Prezzo previsto, pari a 0,50 € al mese. Il piano è in preparazione:
+                  l’attivazione sarà disponibile dopo il collaudo delle funzionalità.
                 </p>
 
                 <ul className="mt-6 space-y-3 text-sm leading-7 text-white/85">
-                  <li>• Timeline completa della cartella e dei contenuti ricevuti</li>
-                  <li>• Archivio più ordinato e consultabile nel tempo</li>
-                  <li>• Maggiore continuità nella gestione dell’animale</li>
-                  <li>• Promemoria e strumenti evoluti</li>
-                  <li>• Accesso alle evoluzioni future dedicate agli owner</li>
+                  <li>• Storico clinico consultabile da un unico punto</li>
+                  <li>• Recupero e download dei documenti ancora conservati</li>
+                  <li>• Consultazione degli esami senza cercare le email originali</li>
+                  <li>• Promemoria e strumenti evoluti previsti per il piano</li>
                 </ul>
 
                 <div className="mt-7">
@@ -205,7 +212,7 @@ export default function PrezziPage() {
                     href="/login"
                     className="inline-flex items-center justify-center rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#30486f] transition hover:bg-[#f4f7fb]"
                   >
-                    Scegli Premium
+                    Accedi al tuo profilo
                   </Link>
                 </div>
               </div>
@@ -218,12 +225,12 @@ export default function PrezziPage() {
                 </div>
 
                 <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#30486f]">
-                  Confronta versione base e Premium
+                  Confronta il piano base con il Premium previsto
                 </h2>
 
                 <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                  La versione gratuita ti permette di iniziare subito. Il Premium è pensato per chi
-                  vuole una gestione più completa, più chiara e più evoluta.
+                  La versione gratuita permette di ricevere i referti. Il Premium aggiungerà la
+                  consultazione autonoma e continuativa dell’archivio online.
                 </p>
               </div>
 
@@ -264,40 +271,6 @@ export default function PrezziPage() {
             </div>
           </section>
 
-          <section className="mt-10 grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-[28px] border border-[#e3e9f0] bg-white p-6 shadow-[0_12px_28px_rgba(48,72,111,0.05)]">
-              <h3 className="text-lg font-semibold text-[#30486f]">Più ordine</h3>
-              <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                Informazioni, documenti e contenuti del tuo animale restano raccolti in uno spazio
-                più chiaro e più semplice da consultare.
-              </p>
-            </div>
-
-            <div className="rounded-[28px] border border-[#e3e9f0] bg-white p-6 shadow-[0_12px_28px_rgba(48,72,111,0.05)]">
-              <h3 className="text-lg font-semibold text-[#30486f]">Più continuità</h3>
-              <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                Nel tempo tutto diventa più facile da ritrovare, seguire e utilizzare quando serve
-                davvero, anche nei momenti imprevisti.
-              </p>
-            </div>
-
-            <div className="rounded-[28px] border border-[#e3e9f0] bg-white p-6 shadow-[0_12px_28px_rgba(48,72,111,0.05)]">
-              <h3 className="text-lg font-semibold text-[#30486f]">Più valore</h3>
-              <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                Il Premium rende l’esperienza owner più ricca, più strutturata e più utile nella
-                vita quotidiana del tuo animale.
-              </p>
-            </div>
-
-            <div className="rounded-[28px] border border-[#e3e9f0] bg-white p-6 shadow-[0_12px_28px_rgba(48,72,111,0.05)]">
-              <h3 className="text-lg font-semibold text-[#30486f]">Più futuro</h3>
-              <p className="mt-3 text-sm leading-7 text-[#55657d]">
-                Il piano Premium è anche l’accesso alla parte più evoluta dell’esperienza owner e
-                alle future funzioni dedicate.
-              </p>
-            </div>
-          </section>
-
           <section className="mt-10 rounded-[28px] border border-[#e3e9f0] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbff_100%)] p-6 shadow-[0_14px_34px_rgba(48,72,111,0.05)] sm:p-8">
             <div className="max-w-3xl">
               <div className="inline-flex items-center rounded-full border border-[#dbe5ef] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[#5f708a]">
@@ -305,19 +278,26 @@ export default function PrezziPage() {
               </div>
 
               <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#30486f]">
-                UNIMALIA resta utile anche senza Premium. Con Premium diventa molto di più.
+                Una nuova visita, senza ricominciare a cercare i referti
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-[#55657d]">
-                Anche senza abbonamento continui a ricevere i contenuti essenziali e i referti via
-                email quando il veterinario usa UNIMALIA. Con il Premium, però, tutto viene
-                organizzato in modo più completo, più consultabile e più comodo nel tempo.
+                Immagina che un nuovo veterinario ti chieda un esame di qualche anno fa. Senza
+                Premium puoi recuperarlo dalle email o dalle copie che hai conservato; con Premium
+                potrai ritrovarlo nell’archivio, se ancora conservato.
               </p>
 
               <p className="mt-4 text-sm leading-7 text-[#55657d]">
-                La Rete UNIMALIA è pensata per costruire continuità tra proprietari, veterinari e
-                professionisti, rendendo le informazioni dell’animale più accessibili, ordinate e
-                utili.
+                Per radiografie DICOM, TAC e risonanze, il servizio di consegna in preparazione
+                prevede link temporanei per scaricare gli esami e salvarli anche su una chiavetta USB.
+                Il Premium è pensato per ritrovare online gli esami ancora conservati, senza dover
+                custodire personalmente ogni copia.
+              </p>
+
+              <p className="mt-4 text-sm leading-7 text-[#55657d]">
+                Il piano del proprietario non modifica le autorizzazioni cliniche: un veterinario
+                abilitato al servizio, con un permesso valido sull’animale, potrà consultare i documenti
+                consentiti. Restano inoltre garantiti gli obblighi di consegna e i diritti sui dati.
               </p>
             </div>
           </section>
@@ -329,20 +309,20 @@ export default function PrezziPage() {
               </p>
 
               <h2 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
-                Proteggi meglio ciò che conta, con una spesa minima e un valore continuo
+                Non paghi UNIMALIA per ricevere un referto. Paghi per non doverlo cercare ogni volta.
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-white/85 sm:text-base">
-                Per 6€ all’anno, il piano Premium rende UNIMALIA più completo, più ordinato e più
-                utile nella vita reale del tuo animale.
+                Il Premium avrà un prezzo previsto di 6 € all’anno. Uno spazio per ritrovare lo
+                storico dell’animale quando serve, anche dopo aver cambiato veterinario.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  href="/login"
+                  href="#premium"
                   className="inline-flex items-center justify-center rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-[#30486f] transition hover:bg-[#f4f7fb]"
                 >
-                  Attiva Premium
+                  Scopri il piano Premium
                 </Link>
 
                 <Link
