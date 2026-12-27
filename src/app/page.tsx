@@ -15,7 +15,7 @@ export const metadata: Metadata = {
       "Identità animale, cartella clinica condivisa, smarrimenti, ritrovamenti e continuità tra professionisti in un unico ecosistema digitale.",
     url: "https://unimalia.it/",
     siteName: "UNIMALIA",
-    images: ["/home/logo-app.png"],
+    images: ["/logo-512.png"],
     locale: "it_IT",
     type: "website",
   },
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     title: "UNIMALIA | Infrastruttura digitale per il mondo animale",
     description:
       "Identità animale, cartella clinica condivisa, smarrimenti, ritrovamenti e continuità tra professionisti in un unico ecosistema digitale.",
-    images: ["/home/logo-app.png"],
+    images: ["/logo-512.png"],
   },
 };
 
