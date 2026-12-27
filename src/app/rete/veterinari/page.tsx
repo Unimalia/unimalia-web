@@ -9,13 +9,13 @@ const pageDescription =
   "Scopri cosa offre UNIMALIA ai veterinari: cartella sanitaria digitale, invio referti, consulti veterinari tra colleghi, gestione pazienti attivi, remind e strumenti per la clinica.";
 
 export const metadata: Metadata = {
-  title: pageTitle,
+  title: { absolute: pageTitle },
   description: pageDescription,
   alternates: {
     canonical: `${SITE_URL}${pagePath}`,
   },
   openGraph: {
-    title: `${pageTitle} | UNIMALIA`,
+    title: pageTitle,
     description: pageDescription,
     url: `${SITE_URL}${pagePath}`,
     siteName: "UNIMALIA",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${pageTitle} | UNIMALIA`,
+    title: pageTitle,
     description: pageDescription,
     images: [`${SITE_URL}/logo-512.png`],
   },
