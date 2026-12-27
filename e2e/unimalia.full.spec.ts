@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { loginIfNeeded } from "./helpers/auth";
 
-test("FULL FLOW: login -> create smarrimento -> verify list", async ({ page }) => {
+// Generic selectors and missing fixture cleanup are not a completed release test.
+test.fixme("FULL FLOW: login -> create smarrimento -> verify list", async ({ page }) => {
   test.setTimeout(120_000);
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
