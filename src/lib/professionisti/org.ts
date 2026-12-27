@@ -50,7 +50,7 @@ export async function getProfessionalOrgId(userId: string): Promise<string | nul
     .select("organization_id")
     .eq("user_id", normalizedUserId)
     .eq("organization_id", organizationResult.data.id)
-    .eq("status", "active")
+    .eq("active", true)
     .in("role", ["org_owner", "vet", "assistant", "front_desk"])
     .maybeSingle<{ organization_id: string }>();
 
