@@ -14,7 +14,7 @@ export const metadata: Metadata = {
       "Una guida chiara a identità animale, smarrimenti, area professionisti, continuità clinica e funzioni evolute di UNIMALIA.",
     url: "https://unimalia.it/scopri-unimalia",
     siteName: "UNIMALIA",
-    images: ["/home/logo-app.png"],
+    images: ["/logo-512.png"],
     locale: "it_IT",
     type: "website",
   },
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     title: "Scopri UNIMALIA | Come funziona la piattaforma",
     description:
       "Una guida chiara a identità animale, smarrimenti, area professionisti, continuità clinica e funzioni evolute di UNIMALIA.",
-    images: ["/home/logo-app.png"],
+    images: ["/logo-512.png"],
   },
 };
 
