@@ -101,7 +101,7 @@ export default async function ProDashboardPage({
       .from("organization_members")
       .select("organization_id")
       .eq("user_id", user.id)
-      .eq("status", "active")
+      .eq("active", true)
       .in("role", ["org_owner", "vet"]);
     clinicUsageError = !!membershipError;
     if (!membershipError) {
