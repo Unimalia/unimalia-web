@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Termini e condizioni", description: "Termini e condizioni di utilizzo di UNIMALIA.", alternates: { canonical: "/termini" } };
+
 export default function TerminiPage() {
   return (
     <main className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_42%,#f6f9fc_100%)]">

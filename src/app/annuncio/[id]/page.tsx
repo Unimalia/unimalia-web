@@ -180,7 +180,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = ogTitle(report);
   const description = buildMetaDescription(report);
   const image = safePhotoUrls(report.photo_urls)[0] || "/placeholder-animal.jpg";
-  const url = `${process.env.PUBLIC_BASE_URL || "https://www.unimalia.it"}/annuncio/${report.id}`;
+  const url = `${process.env.PUBLIC_BASE_URL || "https://unimalia.it"}/annuncio/${report.id}`;
 
   return {
     title,
@@ -258,7 +258,7 @@ export default async function AnnuncioPage({ params }: PageProps) {
   const reportType = safeText(report.type);
   const reportStatus = safeText(report.status);
   const title = pageTitle(report);
-  const reportUrl = `${process.env.PUBLIC_BASE_URL || "https://www.unimalia.it"}/annuncio/${report.id}`;
+  const reportUrl = `${process.env.PUBLIC_BASE_URL || "https://unimalia.it"}/annuncio/${report.id}`;
   const mapsHref = mapsUrl(report);
   const photoUrls = safePhotoUrls(report.photo_urls);
   const mainPhoto = photoUrls[0] || "/placeholder-animal.jpg";

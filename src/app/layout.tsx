@@ -18,10 +18,6 @@ export const metadata: Metadata = {
   description:
     "UNIMALIA è la piattaforma per identità digitale animale, smarrimenti, accessi clinici controllati, consulti veterinari e ricerca di professionisti del settore animale.",
 
-  alternates: {
-    canonical: "/",
-  },
-
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -38,7 +34,6 @@ export const metadata: Metadata = {
     title: "UNIMALIA",
     description:
       "Piattaforma per identità digitale animale, smarrimenti, accessi clinici controllati, consulti veterinari e servizi per proprietari e professionisti.",
-    url: SITE_URL,
     siteName: "UNIMALIA",
     images: [
       {

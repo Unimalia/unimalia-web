@@ -120,12 +120,12 @@ export function middleware(req: NextRequest) {
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set(
     "Strict-Transport-Security",
-    "max-age=31536000; includeSubDomains"
+    "max-age=63072000; includeSubDomains; preload"
   );
   response.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   response.headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), browsing-topics=()"
+    `camera=${/^\/(professionisti\/)?scansiona(?:\/|$)/.test(req.nextUrl.pathname) ? "(self)" : "()" }, microphone=(), geolocation=(), usb=(), payment=(), browsing-topics=()`
   );
 
   return response;
@@ -133,6 +133,8 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/debug/:path*",
+    "/api/_debug/:path*",
     {
       source:
         "/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",

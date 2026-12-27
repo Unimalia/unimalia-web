@@ -1,5 +1,7 @@
 "use client";
 
+import { hasTrustedVetRole, hasTrustedProfessionalRole } from "@/lib/authRoles";
+
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -33,27 +35,11 @@ type Item = {
   description?: string;
 };
 
-type ProUserLike = {
-  email?: string | null;
-  app_metadata?: Record<string, unknown> | null;
-  user_metadata?: Record<string, unknown> | null;
-};
 
-function getEmail(u: ProUserLike | null | undefined) {
-  return String(u?.email || "").toLowerCase().trim();
-}
 
-export function isProfessionalUser(u: ProUserLike | null | undefined) {
-  if (!u) return false;
-  return Boolean(u?.app_metadata?.is_professional || u?.user_metadata?.is_professional);
-}
+export const isProfessionalUser = hasTrustedProfessionalRole;
 
-export function isVetUser(u: ProUserLike | null | undefined) {
-  if (!u) return false;
-  const email = getEmail(u);
-  if (email === "valentinotwister@hotmail.it") return true;
-  return Boolean(u?.app_metadata?.is_vet || u?.user_metadata?.is_vet);
-}
+export const isVetUser = hasTrustedVetRole;
 
 function SideLink({
   href,

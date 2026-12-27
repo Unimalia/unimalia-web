@@ -23,12 +23,12 @@ const BASE_URLS: SitemapUrl[] = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
 
   { path: "/smarrimenti", changefreq: "daily", priority: "0.95" },
-  { path: "/smarrimento", changefreq: "weekly", priority: "0.85" },
   { path: "/trovati", changefreq: "daily", priority: "0.90" },
   { path: "/lieti-fine", changefreq: "weekly", priority: "0.80" },
   { path: "/adotta", changefreq: "daily", priority: "0.90" },
 
-  { path: "/identita", changefreq: "weekly", priority: "0.85" },
+  { path: "/prezzi", changefreq: "monthly", priority: "0.75" },
+  { path: "/scopri-unimalia", changefreq: "weekly", priority: "0.85" },
   { path: "/servizi", changefreq: "weekly", priority: "0.85" },
   { path: "/rete/veterinari", changefreq: "weekly", priority: "0.80" },
   { path: "/rete/professionisti", changefreq: "weekly", priority: "0.75" },
@@ -80,14 +80,11 @@ function escapeXml(value: string) {
 }
 
 export async function GET() {
-  const lastmod = new Date().toISOString();
-
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${URLS.map(
   ({ path, changefreq, priority }) => `  <url>
     <loc>${escapeXml(`${SITE_URL}${path}`)}</loc>
-    <lastmod>${lastmod}</lastmod>
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`

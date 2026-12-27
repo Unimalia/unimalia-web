@@ -54,8 +54,10 @@ function isGrantActiveNow(grant: AnimalGrantRow) {
   const from = grant.valid_from ? new Date(grant.valid_from).getTime() : 0;
   const to = grant.valid_to ? new Date(grant.valid_to).getTime() : Infinity;
 
-  if (Number.isFinite(from) && now < from) return false;
-  if (Number.isFinite(to) && now > to) return false;
+  if (grant.valid_from && !Number.isFinite(from)) return false;
+  if (grant.valid_to && !Number.isFinite(to)) return false;
+  if (now < from) return false;
+  if (now > to) return false;
 
   return true;
 }

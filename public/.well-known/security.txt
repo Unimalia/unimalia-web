@@ -1,0 +1,5 @@
+Contact: mailto:professionisti@unimalia.it
+Expires: 2027-03-27T23:59:59Z
+Preferred-Languages: it, en
+Canonical: https://unimalia.it/.well-known/security.txt
+Policy: https://unimalia.it/privacy
