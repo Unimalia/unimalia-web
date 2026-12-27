@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { SecurityChallenge } from "@/_components/ui/security-challenge";
+import { TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 
 type Props = {
   reportId: string;
@@ -11,6 +13,8 @@ export default function ContactProtectedForm({ reportId }: Props) {
   const [message, setMessage] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [loading, setLoading] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
 
@@ -37,6 +41,11 @@ export default function ContactProtectedForm({ reportId }: Props) {
       return;
     }
 
+    if (!challengeToken) {
+      setIsError(true);
+      setResultMsg("Completa il controllo di sicurezza.");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -48,6 +57,7 @@ export default function ContactProtectedForm({ reportId }: Props) {
           sender_email: senderEmail.trim(),
           message: message.trim(),
           website: honeypot,
+          turnstileToken: challengeToken,
         }),
       });
 
@@ -59,18 +69,18 @@ export default function ContactProtectedForm({ reportId }: Props) {
         return;
       }
 
-      setSenderEmail("");
-      setMessage("");
       setHoneypot("");
       setIsError(false);
       setResultMsg(
-        "✅ Messaggio inviato correttamente. Il segnalatore riceverà la tua comunicazione."
+        "Richiesta ricevuta. Se è il primo contatto, il messaggio viene inoltrato; se hai già una conversazione, riceverai via email il link per continuare e dovrai inviare il testo da lì."
       );
     } catch {
       setIsError(true);
       setResultMsg("Errore di rete o server.");
     } finally {
       setLoading(false);
+      setChallengeToken(null);
+      setChallengeAttempt((value) => value + 1);
     }
   }
 
@@ -94,6 +104,7 @@ export default function ContactProtectedForm({ reportId }: Props) {
         <span className="text-sm font-semibold text-[#30486f]">La tua email</span>
         <input
           type="email"
+          maxLength={254}
           value={senderEmail}
           onChange={(e) => setSenderEmail(e.target.value)}
           placeholder="nome@email.it"
@@ -105,6 +116,7 @@ export default function ContactProtectedForm({ reportId }: Props) {
       <label className="grid gap-2">
         <span className="text-sm font-semibold text-[#30486f]">Messaggio</span>
         <textarea
+          maxLength={4000}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Scrivi qui le informazioni utili da inviare al segnalatore..."
@@ -120,9 +132,10 @@ export default function ContactProtectedForm({ reportId }: Props) {
         </p>
       </div>
 
+      <SecurityChallenge action={TURNSTILE_ACTIONS.message} attempt={challengeAttempt} onToken={setChallengeToken} />
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !challengeToken}
         className="h-12 rounded-full bg-[#30486f] text-sm font-semibold text-white shadow-[0_14px_34px_rgba(48,72,111,0.18)] transition hover:bg-[#263b59] disabled:opacity-60"
       >
         {loading ? "Invio..." : "Invia messaggio"}

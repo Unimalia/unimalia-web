@@ -32,6 +32,8 @@ export default function robots(): MetadataRoute.Robots {
           "/a/",
           "/e/",
           "/messaggi-protetti/",
+          "/imaging/",
+          "/emergency/",
           "/gestisci-annuncio/",
           "/i-miei-annunci",
           "/miei-annunci",

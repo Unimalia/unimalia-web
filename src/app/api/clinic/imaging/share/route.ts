@@ -238,7 +238,7 @@ export async function POST(req: Request) {
       result: "success",
       diff: {
         fileId,
-        token,
+        // Never put a bearer sharing token in audit logs.
         expiresAt,
         accessType: "single_imaging_view",
       },

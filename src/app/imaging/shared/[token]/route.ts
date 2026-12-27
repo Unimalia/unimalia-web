@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store, max-age=0", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet" };
+
 function getOrthancPublicBaseUrl() {
   const value =
     process.env.NEXT_PUBLIC_ORTHANC_PUBLIC_URL ||
@@ -17,7 +20,7 @@ export async function GET(
   const { token } = await context.params;
   const cleanToken = String(token || "").trim();
 
-  if (!cleanToken) {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(cleanToken)) {
     return NextResponse.json({ error: "Token mancante" }, { status: 400 });
   }
 
@@ -40,7 +43,7 @@ export async function GET(
   const now = Date.now();
   const expiresAt = new Date(linkRow.expires_at).getTime();
 
-  if (!Number.isFinite(expiresAt) || expiresAt < now) {
+  if (!Number.isFinite(expiresAt) || expiresAt <= now) {
     return NextResponse.json({ error: "Link scaduto" }, { status: 410 });
   }
 
@@ -69,5 +72,7 @@ export async function GET(
     studyInstanceUid
   )}`;
 
-  return NextResponse.redirect(redirectUrl);
+  const response = NextResponse.redirect(redirectUrl);
+  for (const [key, value] of Object.entries(PRIVATE_HEADERS)) response.headers.set(key, value);
+  return response;
 }
