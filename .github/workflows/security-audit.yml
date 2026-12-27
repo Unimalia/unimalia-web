@@ -32,3 +32,6 @@ jobs:
       - name: Authorization and imaging regression tests
         if: always() && !cancelled() && github.event_name != 'schedule'
         run: node --test tests/*.test.mjs
+      - name: Public audit logic regression tests
+        if: always() && !cancelled() && github.event_name != 'schedule'
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
