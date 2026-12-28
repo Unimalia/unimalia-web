@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
+    "test:e2e:preflight": "playwright test e2e/staging-preflight.spec.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report"
   },
@@ -45,7 +46,6 @@
     "eslint-config-next": "16.5.3",
     "pdf-parse": "^2.4.5",
     "postcss": "^8.5.6",
-    "sharp": "0.35.6",
     "tailwindcss": "^4.2.0",
     "typescript": "^5"
   }

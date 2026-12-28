@@ -1,55 +1,20 @@
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
-const root = process.cwd();
-const SRC = path.join(root, "public", "brand", "logo-master.webp");
-
-if (!fs.existsSync(SRC)) {
-  console.error("❌ File sorgente non trovato:", SRC);
-  process.exit(1);
-}
-
-const out = (p) => path.join(root, "public", p);
-
-// fondo bianco per icone/google (pulito su SERP)
-const BG = { r: 255, g: 255, b: 255, alpha: 1 };
-
-async function makeSquare(size) {
-  const img = sharp(SRC);
-  const meta = await img.metadata();
-  if (!meta.width || !meta.height) throw new Error("Impossibile leggere dimensioni sorgente.");
-
-  const scale = Math.min(size / meta.width, size / meta.height);
-  const w = Math.round(meta.width * scale);
-  const h = Math.round(meta.height * scale);
-
-  const resized = await img.resize(w, h, { fit: "contain" }).png({ compressionLevel: 9 }).toBuffer();
-
-  const left = Math.floor((size - w) / 2);
-  const top = Math.floor((size - h) / 2);
-
-  return sharp({
-    create: { width: size, height: size, channels: 4, background: BG },
-  }).composite([{ input: resized, left, top }]);
-}
-
-async function run() {
-  await (await makeSquare(512)).png({ compressionLevel: 9 }).toFile(out("logo-512.png"));
-  await (await makeSquare(512)).png({ compressionLevel: 9 }).toFile(out("icon-512.png"));
-  await (await makeSquare(192)).png({ compressionLevel: 9 }).toFile(out("icon-192.png"));
-  await (await makeSquare(180)).png({ compressionLevel: 9 }).toFile(out("apple-touch-icon.png"));
-  await (await makeSquare(32)).png({ compressionLevel: 9 }).toFile(out("favicon-32.png"));
-
-  console.log("✅ Rigenerati:");
-  console.log(" - public/logo-512.png");
-  console.log(" - public/icon-512.png");
-  console.log(" - public/icon-192.png");
-  console.log(" - public/apple-touch-icon.png");
-  console.log(" - public/favicon-32.png");
-}
-
-run().catch((e) => {
-  console.error("❌ Errore:", e);
-  process.exit(1);
-});
+// Canonical current shield, not the historical globe artwork.
+const root = path.join(process.cwd(), "public");
+const source = path.join(root, "logo-app.png");
+const meta = await sharp(source).metadata();
+if (meta.width !== 512 || meta.height !== 512) throw new Error("Expected current 512x512 brand source");
+const sizes = [16, 32, 48, 96, 180, 192];
+const buffers = new Map(await Promise.all(sizes.map(async size => [size, await sharp(source).resize(size,size).png().toBuffer()])));
+for (const [file,size] of [["favicon-16x16.png",16],["favicon-32x32.png",32],["favicon-96x96.png",96],["apple-touch-icon.png",180],["icon-192.png",192],["android-chrome-192x192.png",192]]) await fs.writeFile(path.join(root,file),buffers.get(size));
+for (const file of ["logo-512.png","icon-512.png","android-chrome-512x512.png","logo-main.png"]) await fs.copyFile(source,path.join(root,file));
+// ICO directory with PNG-encoded 16,32,48,96 frames.
+const frames = [16,32,48,96];
+const header = Buffer.alloc(6+16*frames.length); header.writeUInt16LE(1,2);header.writeUInt16LE(frames.length,4);
+let offset=header.length;
+for(const [i,size] of frames.entries()){const b=buffers.get(size),pos=6+16*i;header[pos]=size;header[pos+1]=size;header.writeUInt16LE(1,pos+4);header.writeUInt16LE(32,pos+6);header.writeUInt32LE(b.length,pos+8);header.writeUInt32LE(offset,pos+12);offset+=b.length;}
+await fs.writeFile(path.join(root,"favicon.ico"),Buffer.concat([header,...frames.map(size=>buffers.get(size))]));
+console.log("Current UNIMALIA brand icons generated.");

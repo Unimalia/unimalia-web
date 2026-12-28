@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     url: "https://unimalia.it/chi-siamo",
     type: "website",
     locale: "it_IT",
-    images: ["/home/logo-app.png"],
+    images: ["/logo-512.png"],
   },
 };
 
