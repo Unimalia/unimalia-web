@@ -1,0 +1,10 @@
+# UNIMALIA — mobile app, Web Push and adoption environment
+## Release gates
+- Verify production privacy link (current repository contains a placeholder), update the full privacy policy with actual controller/contact, push providers, recipient/transfer arrangements, legal basis, consent withdrawal, device retention and deletion; review with privacy advisor.
+- Apply scripts/web-push-staging.sql to isolated staging only. Configure UNIMALIA_VAPID_PUBLIC_KEY, UNIMALIA_VAPID_PRIVATE_KEY_PEM, UNIMALIA_VAPID_SUBJECT and explicitly set UNIMALIA_WEB_PUSH_ENABLED=true only in staging. Keep private key server-side. Separate keys between staging and production.
+- Verify a scheduled daily cleanup of expired device rows, and retention/deletion for account removal and logout. Review rate limits for registration and delivery at the edge; test multiple devices and shared device/sign-out.
+- Smoke test an explicitly opted-in account on Android Chrome, iOS Home Screen 16.4+ and desktop supported browsers. Empty Web Push payload is intentional; service worker never accepts private payload or caches private pages. Verify real delivery and revocation, provider compatibility and lock-screen message privacy before release.
+- The initial delivery hook is for existing owner update notifications. Lost/found zone alerts, adoption status events and scheduled reminder delivery are separate event-source/queue work. No advertising or GPS tracking.
+- Verify both automatic install prompt and manual instructions, manifest icons, HTTPS, no caching of login/account/clinical responses, install after navigating, browser deny/revoke and service worker update.
+## Adopter experience
+- Initial local favorites and checklist do not transmit data to shelters. No account/candidacy is submitted. The next phase is server-side adopter profile, contact requests, application status, matching approved shelter memberships, controlled conversations, closure and digital identity handover. Verify association role and existing schema in staging before enabling. Do not collect application data until recipients, purpose, retention and permissions are defined.

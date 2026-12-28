@@ -13,6 +13,7 @@ const nav: NavItem[] = [
   { href: "/trovati", label: "Trovati / Avvistati" },
   { href: "/lieti-fine", label: "Lieti Fine" },
   { href: "/adotta", label: "Adozioni" },
+  { href: "/app", label: "Installa l’app" },
   { href: "/servizi", label: "Servizi" },
   { href: "/identita", label: "Identità animale" },
 ];

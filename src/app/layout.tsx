@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 import AppShell from "../_components/AppShell";
+import InstallAppProvider from "../_components/InstallAppProvider";
 
 const GA_MEASUREMENT_ID = "G-YE91HM8ZLW";
 const SITE_URL = "https://unimalia.it";
@@ -112,7 +113,7 @@ export default async function RootLayout({
           `}
         </Script>
 
-        <AppShell>{children}</AppShell>
+        <InstallAppProvider><AppShell>{children}</AppShell></InstallAppProvider>
       </body>
     </html>
   );
