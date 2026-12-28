@@ -1,3 +1,4 @@
+import { hasTrustedProfessionalRole, hasTrustedVetRole } from "@/lib/authRoles";
 import Link from "next/link";
 import { getManagedAnimals } from "@/lib/professionisti/getManagedAnimals";
 import ManagedAnimalsClient from "./ManagedAnimalsClient.client";
@@ -19,7 +20,7 @@ export default async function ProfessionistiAnimaliPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
+  if (!user || !hasTrustedProfessionalRole(user)) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_40%,#f6f9fc_100%)]">
         <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
@@ -39,7 +40,7 @@ export default async function ProfessionistiAnimaliPage({
   let rows: Awaited<ReturnType<typeof getManagedAnimals>> = [];
 
   try {
-    rows = await getManagedAnimals(user.id);
+    rows = await getManagedAnimals(user.id, hasTrustedVetRole(user));
   } catch (e) {
     console.error("[professionisti/animali] getManagedAnimals failed", e);
     rows = [];
