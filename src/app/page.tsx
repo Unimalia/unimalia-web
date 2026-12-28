@@ -416,6 +416,7 @@ export default function HomePage() {
                 <NavLink href="/trovati">Trovati / Avvistati</NavLink>
                 <NavLink href="/lieti-fine">Lieti Fine</NavLink>
                 <NavLink href="/adotta">Adozioni</NavLink>
+                <NavLink href="/app">Installa l’app</NavLink>
                 <NavLink href="/servizi">Servizi</NavLink>
                 <NavLink href="/identita">Identità animale</NavLink>
                 <NavLink href="/professionisti">Area professionisti</NavLink>
@@ -706,6 +707,7 @@ export default function HomePage() {
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                   <PrimaryButton href="/identita/nuovo">Crea identità animale</PrimaryButton>
+                  <SecondaryButton href="/app">UNIMALIA sul tuo telefono</SecondaryButton>
                   <SecondaryButton href="/smarrimenti/nuovo">Segnala smarrimento</SecondaryButton>
                   <SecondaryButton href="/trovati/nuovo">Segnala trovato o avvistato</SecondaryButton>
                 </div>

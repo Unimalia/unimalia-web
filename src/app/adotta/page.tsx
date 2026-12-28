@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageShell } from "@/_components/ui/page-shell";
 import { AdottaClient } from "./_components/adotta-client";
 
@@ -60,6 +61,7 @@ export default function Page() {
           </div>
         </section>
 
+        <div className="rounded-2xl bg-white border border-[#e3e9f0] p-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="font-semibold text-[#30486f]">Il tuo percorso di adozione</h2><p className="text-sm text-[#5f708a]">Ritrova gli annunci salvati e preparati ad accogliere un animale.</p></div><Link href="/adotta/percorso" className="rounded-full bg-[#30486f] px-5 py-3 text-white text-sm font-semibold">Area adottanti</Link></div>
         <AdottaClient />
       </div>
     </PageShell>

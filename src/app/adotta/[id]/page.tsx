@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SaveAdoption } from "../_components/save-adoption";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { PageShell } from "@/_components/ui/page-shell";
@@ -278,11 +279,12 @@ export default async function AdottaDetailPage({
                   Torna alle adozioni
                 </Link>
 
+                <SaveAdoption id={animal.id} name={title} />
                 <Link
-                  href="/professionisti/login"
+                  href="/adotta/percorso"
                   className="inline-flex items-center justify-center rounded-full bg-[linear-gradient(180deg,#2f69c7_0%,#2558ab_100%)] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(47,105,199,0.22)] transition hover:scale-[1.01]"
                 >
-                  Contatta la struttura
+                  Come preparare l’adozione
                 </Link>
               </div>
             </div>
