@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 
+import { ageRangeMatches, adoptionCompatible } from "@/lib/adoptionFilters";
 import { AdottaFilters } from "./adotta-filters";
 import { AdottaResults } from "./adotta-results";
 
@@ -56,16 +57,6 @@ function boolFromUnknown(value: unknown) {
   if (typeof value === "boolean") return value;
   const v = String(value ?? "").toLowerCase().trim();
   return v === "true" || v === "1" || v === "yes";
-}
-
-function ageRangeMatches(ageMonths: number | null | undefined, range: string) {
-  if (ageMonths == null) return false;
-
-  if (range === "0-2") return ageMonths <= 24;
-  if (range === "3-6") return ageMonths >= 36 && ageMonths <= 72;
-  if (range === "7+") return ageMonths >= 84;
-
-  return true;
 }
 
 function readAnimalShelterType(animal: DbRow) {
@@ -132,15 +123,15 @@ function readAnimalSpecialNeeds(animal: DbRow) {
 }
 
 function readAnimalWithDogs(animal: DbRow) {
-  return boolFromUnknown(animal.with_dogs ?? animal.compatible_with_dogs);
+  return adoptionCompatible(animal, "dogs");
 }
 
 function readAnimalWithCats(animal: DbRow) {
-  return boolFromUnknown(animal.with_cats ?? animal.compatible_with_cats);
+  return adoptionCompatible(animal, "cats");
 }
 
 function readAnimalWithKids(animal: DbRow) {
-  return boolFromUnknown(animal.with_kids ?? animal.compatible_with_kids ?? animal.with_children);
+  return adoptionCompatible(animal, "kids");
 }
 
 function readAnimalHasPhoto(animal: DbRow) {
@@ -236,7 +227,7 @@ export function AdottaClient() {
         if (msg.includes("Could not find the table") || msg.includes("schema cache")) {
           setBreeds([]);
         } else {
-          setErrorMsg(breedsRes.error.message);
+          setErrorMsg("Filtri temporaneamente non disponibili.");
         }
       } else {
         setBreeds((breedsRes.data ?? []).map((b: BreedRow) => ({ id: b.id, name: b.name })));
@@ -247,7 +238,7 @@ export function AdottaClient() {
         if (msg.includes("Could not find the table") || msg.includes("schema cache")) {
           setShelters([]);
         } else {
-          setErrorMsg((prev) => prev || sheltersRes.error.message);
+          setErrorMsg((prev) => prev || "Filtri temporaneamente non disponibili.");
           setShelters([]);
         }
       } else {
@@ -267,7 +258,7 @@ export function AdottaClient() {
           setCities([]);
           setAdoptionTableMissing(true);
         } else {
-          setErrorMsg((prev) => prev || citiesRes.error.message);
+          setErrorMsg((prev) => prev || "Filtri temporaneamente non disponibili.");
           setCities([]);
         }
       } else {
@@ -310,7 +301,7 @@ export function AdottaClient() {
           setAdoptionTableMissing(true);
           setAnimals([]);
         } else {
-          setErrorMsg(error.message);
+          setErrorMsg("Annunci temporaneamente non disponibili. Riprova tra poco.");
           setAnimals([]);
         }
       } else {
@@ -412,11 +403,10 @@ export function AdottaClient() {
       {adoptionTableMissing ? (
         <div className="rounded-[1.8rem] border border-[#e3e9f0] bg-white p-6 shadow-[0_14px_40px_rgba(42,56,86,0.06)]">
           <p className="text-sm font-semibold text-[#30486f]">
-            Sezione adozioni non ancora collegata al database
+            Annunci di adozione temporaneamente non disponibili
           </p>
           <p className="mt-2 text-sm leading-relaxed text-[#5f708a]">
-            La pagina è pronta, ma nel database Supabase non risulta ancora disponibile la tabella{" "}
-            <b>{ADOPTION_TABLE}</b>. Appena la colleghi, gli annunci compariranno qui.
+            Riprova tra poco. Non è possibile verificare gli annunci in questo momento.
           </p>
         </div>
       ) : null}
@@ -435,11 +425,11 @@ export function AdottaClient() {
         />
       )}
 
-      <AdottaResults
+      {!adoptionTableMissing && <AdottaResults
         animals={filteredAnimals}
         loading={resultsLoading}
         errorMessage={errorMsg}
-      />
+      />}
     </div>
   );
 }

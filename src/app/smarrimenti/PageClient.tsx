@@ -23,8 +23,6 @@ type LostReport = {
   event_date: string | null;
   description: string | null;
   photo_urls: string[] | null;
-  contact_mode: "protected" | "phone_public" | null;
-  public_phone?: string | null;
   lat: number | null;
   lng: number | null;
 };
@@ -47,34 +45,45 @@ function safeCardTitle(item: LostReport) {
 export default function SmarrimentiPage() {
   const [items, setItems] = useState<LostReport[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const [locationFilter, setLocationFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    let active = true;
     async function load() {
       setLoading(true);
+      setLoadError(false);
+      try {
 
       const { data, error } = await supabase
         .from("reports_public")
-        .select("*")
+        .select("id,created_at,type,status,title,animal_name,species,region,province,location_text,event_date,description,photo_urls,lat,lng")
         .eq("type", "lost")
         .eq("status", "active")
         .order("created_at", { ascending: false });
 
+      if (!active) return;
       if (error) {
-        console.error(error.message);
+        setLoadError(true);
         setItems([]);
       } else {
         setItems((data as LostReport[]) ?? []);
       }
 
-      setLoading(false);
+      } catch {
+        if (active) { setLoadError(true); setItems([]); }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
 
     void load();
-  }, []);
+    return () => { active = false; };
+  }, [retry]);
 
   const provinces = useMemo(() => {
     const set = new Set<string>();
@@ -208,14 +217,19 @@ export default function SmarrimentiPage() {
 
               <p className="mt-5 text-xs text-[#5f708a]">
                 Risultati:{" "}
-                <span className="font-semibold text-[#30486f]">{filtered.length}</span>
+                <span className="font-semibold text-[#30486f]">{loadError ? "—" : filtered.length}</span>
               </p>
             </div>
           </div>
         </Card>
       </div>
 
-      {filtered.length === 0 ? (
+      {loadError ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-900">
+          <p>Le segnalazioni sono temporaneamente non disponibili. Non significa che non ci siano annunci.</p>
+          <button type="button" onClick={() => setRetry((n) => n + 1)} className="mt-3 rounded-xl border border-amber-400 px-4 py-2 font-semibold">Riprova</button>
+        </div>
+      ) : filtered.length === 0 ? (
         <Card>
           <div className="rounded-[2rem] border border-[#e3e9f0] bg-white p-8 shadow-[0_14px_40px_rgba(42,56,86,0.05)]">
             <h2 className="text-xl font-semibold tracking-[-0.03em] text-[#30486f]">
