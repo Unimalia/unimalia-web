@@ -1,6 +1,8 @@
 """Read-only production checks. No cookies, credentials, POSTs or redirects."""
 import datetime as dt
 import re
+import json
+from pathlib import Path
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -14,6 +16,17 @@ PRIVATE = ("/login", "/profilo", "/professionisti/login", "/identita")
 ANONYMOUS_DENIED = ("/api/me", "/api/consult-requests",
                     "/api/clinic/imaging/multipart/list-drafts")
 NS = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+BRAND_ASSETS = {
+    "/favicon.ico": ("image/x-icon", "image/vnd.microsoft.icon"),
+    "/favicon-96x96.png": ("image/png",),
+    "/favicon-32x32.png": ("image/png",),
+    "/favicon-16x16.png": ("image/png",),
+    "/apple-touch-icon.png": ("image/png",),
+    "/logo-512.png": ("image/png",),
+    "/icon-192.png": ("image/png",),
+    "/icon-512.png": ("image/png",),
+}
+PUBLIC_DIR = Path(__file__).resolve().parents[1] / "public"
 
 
 class AuditError(Exception):
@@ -50,7 +63,7 @@ def fetch(path):
         if colon:
             key = key.lower()
             headers[key] = headers.get(key, "") + (", " if key in headers else "") + value.strip()
-    return int(status[1]), headers, body.decode("utf-8", errors="replace")
+    return int(status[1]), headers, body if path in BRAND_ASSETS else body.decode("utf-8", errors="replace")
 
 
 class PageMetadata(HTMLParser):
@@ -58,6 +71,9 @@ class PageMetadata(HTMLParser):
         super().__init__()
         self.canonicals = []
         self.robots = []
+        self.icons = []
+        self.manifests = []
+        self.social_images = []
         self.title = ""
         self.in_title = False
         self.feed(html)
@@ -68,6 +84,14 @@ class PageMetadata(HTMLParser):
             self.in_title = True
         if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
             self.canonicals.append(attrs.get("href"))
+        if tag == "link":
+            rel = (attrs.get("rel") or "").lower().split()
+            if "icon" in rel:
+                self.icons.append((attrs.get("href"), attrs.get("sizes")))
+            if "manifest" in rel:
+                self.manifests.append(attrs.get("href"))
+        if tag == "meta" and (attrs.get("property") or attrs.get("name") or "").lower() in ("og:image", "twitter:image"):
+            self.social_images.append(attrs.get("content"))
         if tag == "meta" and (attrs.get("name") or "").lower() in ("robots", "googlebot"):
             self.robots.append(attrs.get("content") or "")
 
@@ -101,6 +125,40 @@ def public_page(path, status, headers, body):
     for directive in ("default-src 'none'", "object-src 'none'", "frame-ancestors 'none'"):
         require(directive in csp, f"missing CSP directive: {directive}")
     require("x-powered-by" not in headers, "unnecessary framework disclosure")
+
+
+def brand_metadata(path, meta):
+    def local(value):
+        return value[len(ORIGIN):] if value and value.startswith(ORIGIN + "/") else value
+
+    icons = [(local(href), sizes) for href, sizes in meta.icons]
+    require(("/favicon-96x96.png", "96x96") in icons, "current 96px favicon missing")
+    require(all(href in BRAND_ASSETS for href, _ in icons), "unexpected favicon URL")
+    require([local(href) for href in meta.manifests] == ["/site.webmanifest"], "incorrect manifest URL")
+    if path in ("/", "/chi-siamo", "/scopri-unimalia"):
+        require(bool(meta.social_images) and all(local(img) == "/logo-512.png" for img in meta.social_images),
+                "incorrect social preview logo")
+
+
+def brand_asset(path, status, headers, body):
+    require(status == 200, f"brand asset returned {status}")
+    require(headers.get("content-type", "").split(";", 1)[0].strip().lower() in BRAND_ASSETS[path],
+            "incorrect brand asset content type")
+    require(body == (PUBLIC_DIR / path.lstrip("/")).read_bytes(), "live brand asset differs from repository")
+
+
+def brand_manifest(status, headers, body):
+    require(status == 200, f"manifest returned {status}")
+    require(headers.get("content-type", "").split(";", 1)[0].strip().lower() in ("application/manifest+json", "application/json"),
+            "incorrect manifest content type")
+    manifest = json.loads(body)
+    expected = json.loads((PUBLIC_DIR / "site.webmanifest").read_text(encoding="utf-8"))
+    require(manifest == expected, "live manifest differs from repository")
+
+
+def public_with_brand(path, status, headers, body):
+    public_page(path, status, headers, body)
+    brand_metadata(path, PageMetadata(body))
 
 
 def private_page(path, status, headers, body):
@@ -154,11 +212,13 @@ def debug(status, headers, body):
 
 
 def run():
-    checks = [(p, lambda s, h, b, p=p: public_page(p, s, h, b)) for p in PUBLIC]
+    checks = [(p, lambda s, h, b, p=p: public_with_brand(p, s, h, b)) for p in PUBLIC]
     checks += [(p, lambda s, h, b, p=p: private_page(p, s, h, b)) for p in PRIVATE]
     checks += [(p, lambda s, h, b, p=p: denied(p, s, h, b)) for p in ANONYMOUS_DENIED]
     checks += [("/sitemap.xml", sitemap), ("/robots.txt", robots),
                ("/.well-known/security.txt", security_txt), ("/api/debug/status", debug)]
+    checks += [(p, lambda s, h, b, p=p: brand_asset(p, s, h, b)) for p in BRAND_ASSETS]
+    checks.append(("/site.webmanifest", brand_manifest))
     failed = blocked = 0
     for path, validate in checks:
         try:

@@ -53,6 +53,32 @@ class PublicAuditTest(unittest.TestCase):
         with self.assertRaises(audit.AuditError):
             audit.sitemap(200, {}, sitemap_body((*audit.PUBLIC, "/professionisti/dashboard")))
 
+    def test_brand_metadata_accepts_current_and_rejects_stale(self):
+        html = ('<link rel="icon" href="/favicon-96x96.png" sizes="96x96">'
+                '<link rel="manifest" href="/site.webmanifest">'
+                '<meta property="og:image" content="https://unimalia.it/logo-512.png">')
+        audit.brand_metadata("/", audit.PageMetadata(html))
+        for stale in (html.replace("96x96", "32x32"), html + '<link rel="icon" href="/old.ico">',
+                      html.replace("logo-512.png", "old.png"), html.replace("site.webmanifest", "old.webmanifest")):
+            with self.assertRaises(audit.AuditError):
+                audit.brand_metadata("/", audit.PageMetadata(stale))
+
+    def test_brand_assets_match_repository_bytes(self):
+        for path, mime in audit.BRAND_ASSETS.items():
+            expected = (audit.PUBLIC_DIR / path.lstrip("/")).read_bytes()
+            headers = {"content-type": mime[0]}
+            audit.brand_asset(path, 200, headers, expected)
+            with self.assertRaises(audit.AuditError):
+                audit.brand_asset(path, 200, headers, b"old image")
+            with self.assertRaises(audit.AuditError):
+                audit.brand_asset(path, 200, {"content-type": "text/html"}, expected)
+
+    def test_brand_manifest_matches_repository(self):
+        body = (audit.PUBLIC_DIR / "site.webmanifest").read_text()
+        audit.brand_manifest(200, {"content-type": "application/manifest+json"}, body)
+        with self.assertRaises(audit.AuditError):
+            audit.brand_manifest(200, {"content-type": "application/json"}, "{}")
+
     def test_cloudflare_challenge_never_counts_as_success(self):
         with patch.object(audit, "fetch", return_value=(403, {"cf-mitigated": "challenge"}, "")), patch("builtins.print"):
             self.assertEqual(audit.run(), 2)
