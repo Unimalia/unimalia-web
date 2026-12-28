@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { ownerHistoryPremiumActive } from "@/lib/professionisti/historyAccess";
+import { formatHistoryDateTime, historyCategoryLabels, historyStatusLabels, type AnimalHistoryEventRow } from "@/lib/professionisti/history";
 import { PageShell } from "@/_components/ui/page-shell";
 
 type Animal = {
@@ -20,13 +22,6 @@ type Animal = {
   premium_expires_at?: string | null;
 };
 
-function isPremiumActive(animal: Animal | null) {
-  if (!animal) return false;
-  if (!animal.premium_active) return false;
-  if (!animal.premium_expires_at) return true;
-  return new Date(animal.premium_expires_at).getTime() > new Date().getTime();
-}
-
 export default function StoriaAnimalePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -35,6 +30,9 @@ export default function StoriaAnimalePage() {
   const [loading, setLoading] = useState(true);
   const [animal, setAnimal] = useState<Animal | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [events, setEvents] = useState<AnimalHistoryEventRow[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -44,6 +42,9 @@ export default function StoriaAnimalePage() {
 
       setLoading(true);
       setError(null);
+      setEvents([]);
+      setHistoryError(null);
+      setHistoryLoading(false);
 
       const { data: authData } = await supabase.auth.getUser();
       const user = authData.user;
@@ -59,6 +60,7 @@ export default function StoriaAnimalePage() {
           "id, owner_id, created_at, name, species, breed, status, premium_active, premium_expires_at"
         )
         .eq("id", id)
+        .eq("owner_id", user.id)
         .single();
 
       if (!alive) return;
@@ -77,6 +79,20 @@ export default function StoriaAnimalePage() {
 
       setAnimal(data as Animal);
       setLoading(false);
+      if (ownerHistoryPremiumActive(data)) {
+        setHistoryLoading(true);
+        try {
+          const res = await fetch(`/api/owner/animals/${encodeURIComponent(id)}/history`, { cache: "no-store" });
+          const body = await res.json().catch(() => ({}));
+          if (!alive) return;
+          if (!res.ok) setHistoryError("Non è stato possibile caricare la storia animale.");
+          else setEvents(Array.isArray(body.events) ? body.events : []);
+        } catch {
+          if (alive) setHistoryError("Storia animale temporaneamente non disponibile.");
+        } finally {
+          if (alive) setHistoryLoading(false);
+        }
+      }
     }
 
     void load();
@@ -86,7 +102,7 @@ export default function StoriaAnimalePage() {
     };
   }, [id, router]);
 
-  const premiumOk = useMemo(() => isPremiumActive(animal), [animal]);
+  const premiumOk = useMemo(() => animal !== null && ownerHistoryPremiumActive(animal), [animal]);
 
   if (loading) {
     return (
@@ -130,7 +146,7 @@ export default function StoriaAnimalePage() {
                   Disponibile con Premium
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-amber-800">
-                  La Storia animale raccoglierà gli eventi non clinici del tuo animale:
+                  La Storia animale raccoglie gli eventi non clinici del tuo animale:
                   servizi, promemoria, attività e appuntamenti pratici. La cartella clinica
                   resta separata e dedicata alla parte sanitaria.
                 </p>
@@ -160,7 +176,7 @@ export default function StoriaAnimalePage() {
 
           <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-zinc-900">
-              Cosa conterrà Storia animale
+              Cosa trovi in Storia animale
             </h2>
 
             <ul className="mt-4 list-disc space-y-2 pl-6 text-sm text-zinc-700">
@@ -190,62 +206,28 @@ export default function StoriaAnimalePage() {
         </Link>
       }
     >
-      <div className="space-y-6">
-        <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-zinc-900">
-                Sezione in preparazione
-              </h2>
-              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-700">
-                Questa area sarà dedicata alla timeline non clinica del tuo animale:
-                servizi, attività, promemoria e appuntamenti pratici. La parte sanitaria
-                resta nella cartella clinica.
-              </p>
-            </div>
-
-            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-              Premium attivo
-            </span>
+      <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-zinc-900">Attività e servizi</h2>
+        <p className="mt-2 text-sm text-zinc-600">Cronologia non clinica: servizi, attività e promemoria condivisi. Le informazioni sanitarie restano nella cartella clinica.</p>
+        {historyLoading ? <p className="mt-4 text-sm text-zinc-600">Caricamento…</p> : historyError ? (
+          <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{historyError}</p>
+        ) : !events.length ? (
+          <p className="mt-4 text-sm text-zinc-600">Non risultano ancora attività condivise.</p>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {events.map(event => (
+              <article key={event.id} className="rounded-2xl border border-zinc-200 p-4">
+                <p className="text-xs font-medium text-zinc-500">{historyCategoryLabels[event.category]} · {historyStatusLabels[event.status]}</p>
+                <h3 className="mt-2 font-semibold text-zinc-900">{event.title}</h3>
+                <p className="mt-1 text-sm text-zinc-600">{formatHistoryDateTime(event.event_date)}</p>
+                {event.description && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700">{event.description}</p>}
+                {event.author_name_snapshot && <p className="mt-2 text-xs text-zinc-500">Da: {event.author_name_snapshot}</p>}
+                {event.next_action_date && <p className="mt-2 text-sm font-medium text-zinc-800">Prossimo promemoria: {formatHistoryDateTime(event.next_action_date)}</p>}
+              </article>
+            ))}
           </div>
-        </section>
-
-        <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-zinc-900">
-            Contenuti previsti
-          </h2>
-
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-              <p className="text-sm font-semibold text-zinc-900">Servizi non clinici</p>
-              <p className="mt-2 text-sm text-zinc-700">
-                Toelettatura, pensione, pet sitter, addestramento e altri eventi pratici.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-              <p className="text-sm font-semibold text-zinc-900">Promemoria owner</p>
-              <p className="mt-2 text-sm text-zinc-700">
-                Reminder manuali in attesa dell’integrazione futura con le prenotazioni.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-              <p className="text-sm font-semibold text-zinc-900">Timeline animale</p>
-              <p className="mt-2 text-sm text-zinc-700">
-                Una cronologia ordinata e separata dalla cartella clinica veterinaria.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-              <p className="text-sm font-semibold text-zinc-900">Accessi differenziati</p>
-              <p className="mt-2 text-sm text-zinc-700">
-                In futuro anche professionisti non clinici potranno scrivere qui con permessi dedicati.
-              </p>
-            </div>
-          </div>
-        </section>
-      </div>
+        )}
+      </section>
     </PageShell>
   );
 }

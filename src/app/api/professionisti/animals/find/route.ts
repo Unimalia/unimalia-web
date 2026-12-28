@@ -1,3 +1,4 @@
+import { hasTrustedProfessionalRole } from "@/lib/authRoles";
 import { NextResponse } from "next/server";
 import {
   createServerSupabaseClient,
@@ -148,6 +149,8 @@ export async function GET(req: Request) {
   if (userErr || !user) {
     return unauthorized();
   }
+
+  if (!hasTrustedProfessionalRole(user)) return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
 
   try {
     const hasProfessionalContext = await ensureProfessionalContext(user.id);
