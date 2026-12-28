@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { Resend } from "resend";
+import { resend } from "@/lib/email/resend";
 import { createClient, supabaseAdmin } from "@/lib/supabase/server";
 import { getProfessionalOrgId } from "@/lib/professionisti/org";
 import { isUuid } from "@/lib/server/validators";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 type AnimalPayload = {
   name?: string;

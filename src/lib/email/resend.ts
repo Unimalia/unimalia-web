@@ -1,6 +1,25 @@
 import { Resend } from "resend";
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
 
-export const resend = new Resend(process.env.RESEND_API_KEY!);
+// Keep the existing send interface. Do not initialize a transport at import time
+// or report a blocked delivery as successful (some callers only await send).
+export const resend = {
+  emails: {
+    async send(
+      ...args: Parameters<Resend["emails"]["send"]>
+    ): ReturnType<Resend["emails"]["send"]> {
+      const apiKey = process.env.RESEND_API_KEY;
+      if (!apiKey?.trim()) {
+        throw new Error("Invio email non configurato: RESEND_API_KEY mancante");
+      }
+      if (isNonPublicDeployment()) {
+        throw new Error("Invio email disabilitato in ambienti non pubblici");
+      }
+
+      return new Resend(apiKey).emails.send(...args);
+    },
+  },
+};
 
 export const EMAIL_FROM_NO_REPLY =
   process.env.EMAIL_FROM_NO_REPLY || "UNIMALIA <no-reply@unimalia.it>";
