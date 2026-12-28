@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import { isNonPublicDeployment } from "./src/lib/seo/deployment";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -34,6 +35,10 @@ const nextConfig: NextConfig = {
       { source: "/professionisti/veterinario/:city", headers: [{ key: "X-Robots-Tag", value: "index, follow" }] },
       { source: "/professionisti/scansiona/:path*", headers: [permissions(true)] },
       { source: "/scansiona/:path*", headers: [permissions(true), noindex, privateCache] },
+      // Last matching header wins, including for otherwise indexable city pages and public assets.
+      ...(isNonPublicDeployment() ? [{ source: "/(.*)", headers: [noindex] }] : []),
+      // Additional host safeguard if the staging deployment flag was omitted.
+      { source: "/(.*)", has: [{ type: "host" as const, value: "staging\\.unimalia\\.it" }], headers: [noindex] },
     ];
   },
 };

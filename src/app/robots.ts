@@ -1,8 +1,12 @@
 import type { MetadataRoute } from "next";
+import { isNonPublicDeployment } from "../lib/seo/deployment";
 
 const SITE_URL = "https://unimalia.it";
 
 export default function robots(): MetadataRoute.Robots {
+  if (isNonPublicDeployment()) {
+    return { rules: { userAgent: "*", disallow: "/" } };
+  }
   return {
     rules: [
       {
