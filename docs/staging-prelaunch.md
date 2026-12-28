@@ -3,7 +3,7 @@
 ## Prima di eseguire test con account o dati
 
 1. Creare un progetto Supabase dedicato; applicare schema, RLS, RPC e funzioni versionate, senza copiare account o cartelle cliniche reali. Confrontare le migrazioni con il progetto di produzione prima di ogni rilascio.
-2. Creare un progetto Vercel separato, con hostname **staging.unimalia.it** protetto tramite autenticazione/accesso limitato. Bloccare indicizzazione con X-Robots-Tag noindex, nofollow e robots.txt Disallow: / su staging. La protezione accessi è necessaria anche per gli asset.
+2. Creare un progetto Vercel separato, con hostname **staging.unimalia.it** protetto tramite autenticazione/accesso limitato. Bloccare indicizzazione con X-Robots-Tag noindex, nofollow e robots.txt Disallow: / su staging. La protezione accessi è necessaria anche per gli asset. Impostare `UNIMALIA_DEPLOYMENT_MODE=staging` soltanto sul progetto separato (non sulla produzione) prima del build e del deploy. Il codice applica noindex globale, robots disallow e sitemap vuota nelle anteprime Vercel e in staging; verificare che le variabili di sistema Vercel siano esposte. Questi accorgimenti non sostituiscono la protezione accessi né provano l'isolamento delle risorse.
 3. Configurare il progetto esclusivamente con chiavi di staging: Supabase pubblica e server, bucket R2 dedicato (nessun accesso al bucket produzione), Orthanc isolato, Stripe test mode quando attivo, posta intercettata o consentita solo verso indirizzi di test, Sentry separato, cron disattivati finché non isolati. Nessun dato/credenziale reale. Verificare anche i callback e URL di ritorno.
 4. Creare due cliniche sintetiche A e B, un proprietario gratuito, uno Premium simulato, due veterinari approvati e abilitati, un veterinario non pagante, un assistente e un profilo non approvato/sospeso. Creare animali con autorizzazioni distinte e file DICOM sintetici senza dati personali.
 5. Ottenere conferma esplicita dell'isolamento delle risorse e della destinazione effettiva del deploy prima di eseguire i test. Il controllo Playwright verifica URL/configurazione dichiarati dal runner, **non** può attestare da solo che il server remoto usi le risorse corrette.
@@ -12,6 +12,7 @@
 
 - Produzione: `python3 scripts/public-site-audit.py` (solo GET anonimi su URL fissi, niente login o dati).
 - Regressioni locali: `node --test tests/*.test.mjs`.
+- Preflight HTTP: `npm run test:e2e:preflight` dopo il provisioning e la conferma di isolamento, prima dei test con credenziali. Solo GET, senza seguire redirect: verifica accesso anonimo negato dalle API, header anti-indicizzazione, robots e sitemap vuota. Se il controllo accessi dello staging blocca il runner, il test resta non verificato; non disabilitare le protezioni.
 - Collaudo Playwright: configurare le variabili qui sotto nel runner protetto; non inserirle nel repository. Il comando esistente `npm run test:e2e` è bloccato senza conferma.
 
 ```dotenv
