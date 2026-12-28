@@ -64,7 +64,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const contentType = fileRow.mime || "application/octet-stream";
+    // Treat all user-supplied attachments as downloads, not same-origin web pages.
+    const contentType = "application/octet-stream";
     const filename = filenameParam || fileRow.filename || "allegato";
 
     const arrayBuffer = await downloaded.arrayBuffer();
@@ -73,8 +74,10 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(filename)}"`,
         "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox; default-src 'none'; frame-ancestors 'none'",
       },
     });
   } catch (error) {

@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Script from "next/script";
 import "./globals.css";
 import AppShell from "../_components/AppShell";
 
-const GA_MEASUREMENT_ID = "G-YE91HM8ZLW";
 const SITE_URL = "https://unimalia.it";
 
 export const metadata: Metadata = {
@@ -97,21 +95,9 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
 
-        <Script
-          nonce={nonce}
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-
-        <Script id="google-analytics" nonce={nonce} strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}');
-          `}
-        </Script>
-
+        {/* Analytics is intentionally suspended: the single root layout also
+            renders private clinical and bearer-link URLs. Re-enable only with
+            explicit public-route allowlisting and consent-safe instrumentation. */}
         <AppShell>{children}</AppShell>
       </body>
     </html>
