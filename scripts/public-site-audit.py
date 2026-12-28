@@ -134,7 +134,7 @@ def brand_metadata(path, meta):
     icons = [(local(href), sizes) for href, sizes in meta.icons]
     require(("/favicon-96x96.png", "96x96") in icons, "current 96px favicon missing")
     require(all(href in BRAND_ASSETS for href, _ in icons), "unexpected favicon URL")
-    require([local(href) for href in meta.manifests] == ["/site.webmanifest"], "incorrect manifest URL")
+    require([local(href) for href in meta.manifests] == ["/manifest.webmanifest"], "incorrect manifest URL")
     if path in ("/", "/chi-siamo", "/scopri-unimalia"):
         require(bool(meta.social_images) and all(local(img) == "/logo-512.png" for img in meta.social_images),
                 "incorrect social preview logo")
@@ -154,6 +154,17 @@ def brand_manifest(status, headers, body):
     manifest = json.loads(body)
     expected = json.loads((PUBLIC_DIR / "site.webmanifest").read_text(encoding="utf-8"))
     require(manifest == expected, "live manifest differs from repository")
+
+
+def generated_manifest(status, headers, body):
+    require(status == 200, f"generated manifest returned {status}")
+    require(headers.get("content-type", "").split(";", 1)[0].strip().lower() in ("application/manifest+json", "application/json"),
+            "incorrect generated manifest content type")
+    manifest = json.loads(body)
+    expected = json.loads((PUBLIC_DIR / "site.webmanifest").read_text(encoding="utf-8"))
+    require(all(manifest.get(key) == expected[key] for key in ("name", "short_name", "icons", "display", "theme_color", "background_color")),
+            "generated manifest brand differs from static manifest")
+    require(manifest.get("start_url") == "/", "incorrect generated manifest start URL")
 
 
 def public_with_brand(path, status, headers, body):
@@ -218,7 +229,7 @@ def run():
     checks += [("/sitemap.xml", sitemap), ("/robots.txt", robots),
                ("/.well-known/security.txt", security_txt), ("/api/debug/status", debug)]
     checks += [(p, lambda s, h, b, p=p: brand_asset(p, s, h, b)) for p in BRAND_ASSETS]
-    checks.append(("/site.webmanifest", brand_manifest))
+    checks += [("/site.webmanifest", brand_manifest), ("/manifest.webmanifest", generated_manifest)]
     failed = blocked = 0
     for path, validate in checks:
         try:

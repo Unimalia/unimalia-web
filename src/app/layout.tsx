@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
 
-  manifest: "/site.webmanifest",
+  manifest: "/manifest.webmanifest",
 
   openGraph: {
     title: "UNIMALIA",

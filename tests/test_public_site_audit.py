@@ -55,11 +55,11 @@ class PublicAuditTest(unittest.TestCase):
 
     def test_brand_metadata_accepts_current_and_rejects_stale(self):
         html = ('<link rel="icon" href="/favicon-96x96.png" sizes="96x96">'
-                '<link rel="manifest" href="/site.webmanifest">'
+                '<link rel="manifest" href="/manifest.webmanifest">'
                 '<meta property="og:image" content="https://unimalia.it/logo-512.png">')
         audit.brand_metadata("/", audit.PageMetadata(html))
         for stale in (html.replace("96x96", "32x32"), html + '<link rel="icon" href="/old.ico">',
-                      html.replace("logo-512.png", "old.png"), html.replace("site.webmanifest", "old.webmanifest")):
+                      html.replace("logo-512.png", "old.png"), html.replace("manifest.webmanifest", "old.webmanifest")):
             with self.assertRaises(audit.AuditError):
                 audit.brand_metadata("/", audit.PageMetadata(stale))
 
@@ -78,6 +78,16 @@ class PublicAuditTest(unittest.TestCase):
         audit.brand_manifest(200, {"content-type": "application/manifest+json"}, body)
         with self.assertRaises(audit.AuditError):
             audit.brand_manifest(200, {"content-type": "application/json"}, "{}")
+
+    def test_generated_manifest_has_current_brand(self):
+        import json
+        obj = json.loads((audit.PUBLIC_DIR / "site.webmanifest").read_text())
+        headers = {"content-type": "application/manifest+json"}
+        obj["start_url"] = "/"
+        audit.generated_manifest(200, headers, json.dumps(obj))
+        obj["icons"] = []
+        with self.assertRaises(audit.AuditError):
+            audit.generated_manifest(200, headers, json.dumps(obj))
 
     def test_cloudflare_challenge_never_counts_as_success(self):
         with patch.object(audit, "fetch", return_value=(403, {"cf-mitigated": "challenge"}, "")), patch("builtins.print"):
