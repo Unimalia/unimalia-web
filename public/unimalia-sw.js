@@ -9,7 +9,7 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const target = new URL("/identita", self.location.origin).href;
+    const target = new URL("/app/aggiornamenti", self.location.origin).href;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const app = windows.find(client => client.url === target);
     if (app) return app.focus();

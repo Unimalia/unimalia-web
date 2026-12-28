@@ -32,7 +32,28 @@ export async function sendGenericPush(endpoint:string){
 export async function notifyOwnerDevice(ownerId:string){
  if(!config())return;
  const admin=supabaseAdmin();
- const {data,error}=await admin.from("web_push_devices").select("endpoint").eq("user_id",ownerId).eq("policy_version",PUSH_POLICY_VERSION).gt("expires_at",new Date().toISOString()).limit(5);
+ const {data,error}=await admin.from("web_push_devices").select("endpoint").eq("user_id",ownerId).eq("account_updates",true).eq("policy_version",PUSH_POLICY_VERSION).gt("expires_at",new Date().toISOString()).limit(5);
  if(error||!data)return;
  await Promise.all(data.map(async ({endpoint})=>{if(await sendGenericPush(endpoint)==="expired")await admin.from("web_push_devices").delete().eq("user_id",ownerId).eq("endpoint",endpoint);}));
+}
+
+export async function dispatchLocalPushDigest(){
+ if(!config())return {claimed:0,accepted:0,failed:0,expired:0};
+ const admin=supabaseAdmin();
+ const {data,error}=await admin.rpc("claim_web_push_local_digest",{p_policy_version:PUSH_POLICY_VERSION,p_limit:30});
+ if(error)throw new Error("Local digest claim failed");
+ const rows=(data??[]) as {endpoint:string;user_id:string;local_province:string;consented_at:string}[];
+ const result={claimed:rows.length,accepted:0,failed:0,expired:0};
+ for(let i=0;i<rows.length;i+=5){
+   await Promise.all(rows.slice(i,i+5).map(async row=>{
+     // A preference change/revocation between claim and send must be respected.
+     const {data:active,error:readError}=await admin.from("web_push_devices").select("endpoint").eq("endpoint",row.endpoint).eq("user_id",row.user_id).eq("policy_version",PUSH_POLICY_VERSION).eq("local_province",row.local_province).eq("consented_at",row.consented_at).gt("expires_at",new Date().toISOString()).maybeSingle();
+     if(readError||!active){result.failed++;return;}
+     const status=await sendGenericPush(row.endpoint);
+     if(status==="expired"){result.expired++;await admin.from("web_push_devices").delete().eq("user_id",row.user_id).eq("endpoint",row.endpoint);}
+     else if(status==="accepted")result.accepted++;
+     else result.failed++;
+   }));
+ }
+ return result;
 }

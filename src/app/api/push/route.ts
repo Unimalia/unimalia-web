@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {createClient,supabaseAdmin} from "@/lib/supabase/server";
-import {validPushEndpoint,PUSH_POLICY_VERSION} from "@/lib/notifications/push-policy";
+import {validPushEndpoint,PUSH_POLICY_VERSION,parsePushPreferences} from "@/lib/notifications/push-policy";
 import {pushPublicKey,sendGenericPush} from "@/lib/notifications/web-push";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -20,9 +20,11 @@ export async function POST(req:Request){
  const text=await req.text();if(text.length>4096)return reply({error:"Richiesta non valida"},400);
  let body;try{body=JSON.parse(text)}catch{return reply({error:"Richiesta non valida"},400);}
  if(!body||!validPushEndpoint(body.endpoint)||body.policyVersion!==PUSH_POLICY_VERSION||body.optIn!==true)return reply({error:"Consenso o dispositivo non valido"},400);
+ const preferences=parsePushPreferences(body.preferences);
+ if(!preferences)return reply({error:"Seleziona almeno un tipo di avviso e una provincia valida."},400);
  const admin=supabaseAdmin();
  // The database RPC serializes registration per user and never steals another user's endpoint.
- const {data,error}=await admin.rpc("register_web_push_device",{p_user_id:user.id,p_endpoint:body.endpoint,p_policy_version:PUSH_POLICY_VERSION});
+ const {data,error}=await admin.rpc("register_web_push_device",{p_user_id:user.id,p_endpoint:body.endpoint,p_policy_version:PUSH_POLICY_VERSION,p_account_updates:preferences.accountUpdates,p_local_province:preferences.localProvince});
  if(error||data!==true)return reply({error:"Impossibile registrare il dispositivo. Riprova o rimuovi il vecchio collegamento."},409);
  return reply({ok:true});
 }
