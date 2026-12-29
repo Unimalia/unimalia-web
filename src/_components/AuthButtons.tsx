@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabaseClient";
+import { Message } from "./i18n/LanguageProvider";
 
 function cx(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -76,8 +77,8 @@ export default function AuthButtons({
       ? "flex min-h-10 items-center justify-end gap-2"
       : "flex min-h-10 min-w-[188px] items-center justify-end gap-2";
 
-  const firstButtonClass = fullWidth ? "w-full" : compact ? "w-[82px]" : "w-[88px]";
-  const secondButtonClass = fullWidth ? "w-full" : compact ? "w-[86px]" : "w-[92px]";
+  const firstButtonClass = fullWidth ? "w-full" : compact ? "min-w-[82px]" : "min-w-[88px]";
+  const secondButtonClass = fullWidth ? "w-full" : compact ? "min-w-[86px]" : "min-w-[92px]";
 
   return (
     <div className={containerClass}>
@@ -97,7 +98,7 @@ export default function AuthButtons({
               "border border-[#d7dfe9] bg-white text-[#31486f] hover:bg-[#f8fbff]"
             )}
           >
-            Accedi
+            <Message id="signIn" />
           </Link>
 
           <Link
@@ -109,7 +110,7 @@ export default function AuthButtons({
               "bg-[linear-gradient(180deg,#2f69c7_0%,#2558ab_100%)] text-white shadow-[0_10px_20px_rgba(47,105,199,0.18)] hover:opacity-95"
             )}
           >
-            Iscriviti
+            <Message id="signUp" />
           </Link>
         </>
       ) : (
@@ -123,7 +124,7 @@ export default function AuthButtons({
               "border border-[#d7dfe9] bg-white text-[#31486f] hover:bg-[#f8fbff]"
             )}
           >
-            Profilo
+            <Message id="profile" />
           </Link>
 
           <button
@@ -135,7 +136,7 @@ export default function AuthButtons({
               "bg-[#f4f7fb] text-[#30486f] hover:bg-[#eaf1f8]"
             )}
           >
-            Esci
+            <Message id="signOut" />
           </button>
         </>
       )}

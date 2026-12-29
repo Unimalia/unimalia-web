@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { LanguageSelect, Message } from "@/_components/i18n/LanguageProvider";
 
 export const metadata: Metadata = {
   title: { absolute: "UNIMALIA | Infrastruttura digitale per il mondo animale" },
@@ -402,8 +403,9 @@ export default function HomePage() {
                   />
                 </Link>
 
-                <div className="flex items-center gap-3">
-                  <HeaderButton href="mailto:info@unimalia.it">Contattaci</HeaderButton>
+                <div className="flex flex-wrap items-center gap-3">
+                  <LanguageSelect />
+                  <HeaderButton href="mailto:info@unimalia.it"><Message id="contact" /></HeaderButton>
                 </div>
               </div>
 
@@ -411,15 +413,15 @@ export default function HomePage() {
                 className="flex flex-wrap items-center gap-x-6 gap-y-3"
                 aria-label="Navigazione principale"
               >
-                <NavLink href="/chi-siamo">Chi siamo</NavLink>
-                <NavLink href="/smarrimenti">Smarrimenti</NavLink>
-                <NavLink href="/trovati">Trovati / Avvistati</NavLink>
-                <NavLink href="/lieti-fine">Lieti Fine</NavLink>
-                <NavLink href="/adotta">Adozioni</NavLink>
-                <NavLink href="/servizi">Servizi</NavLink>
-                <NavLink href="/identita">Identità animale</NavLink>
-                <NavLink href="/professionisti">Area professionisti</NavLink>
-                <NavLink href="/profilo">Profilo</NavLink>
+                <NavLink href="/chi-siamo"><Message id="about" /></NavLink>
+                <NavLink href="/smarrimenti"><Message id="lost" /></NavLink>
+                <NavLink href="/trovati"><Message id="found" /></NavLink>
+                <NavLink href="/lieti-fine"><Message id="reunions" /></NavLink>
+                <NavLink href="/adotta"><Message id="adoption" /></NavLink>
+                <NavLink href="/servizi"><Message id="services" /></NavLink>
+                <NavLink href="/identita"><Message id="identity" /></NavLink>
+                <NavLink href="/professionisti"><Message id="professionals" /></NavLink>
+                <NavLink href="/profilo"><Message id="profile" /></NavLink>
               </nav>
             </div>
           </header>
