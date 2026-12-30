@@ -1,13 +1,13 @@
 import RemindersSection from "./RemindersSection";
 
-export default async function Page({ params }: { params: { id: string } }) {
-  // ... tua UI già esistente
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
 
   return (
     <div className="space-y-4">
       {/* ... resto scheda animale ... */}
 
-      <RemindersSection animalId={params.id} />
+      <RemindersSection animalId={id} />
 
       {/* ... altre sezioni ... */}
     </div>

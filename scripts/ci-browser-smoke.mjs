@@ -76,3 +76,43 @@ test('document has strict CSP, fresh nonces and no production analytics scripts'
  assert.notEqual(second?.headers()['content-security-policy'],policy,'CSP nonce must change after reload');
  guarded();
 });
+
+const syntheticAnimal='11111111-1111-4111-8111-111111111111';
+test('reminder screen shows access denial, not an empty list',async t=>{
+ const {page,open,guarded}=await isolated(t,true);
+ const calls=[];
+ await page.route(origin+'/api/reminders/list',async route=>{
+  const req=route.request();calls.push({method:req.method(),body:req.postDataJSON()});
+  await route.fulfill({status:401,json:{error:'Non autorizzato'}});
+ });
+ await open('/scansiona/animali/'+syntheticAnimal);
+ await expect(page.getByRole('alert').filter({hasText:'Accesso ai promemoria non autorizzato.'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Aggiungi',exact:true})).toBeDisabled();
+ await expect(page.getByText('Nessun promemoria attivo.')).toHaveCount(0);
+ assert.ok(calls.length>0);assert.ok(calls.every(c=>c.method==='POST'&&c.body.animalId===syntheticAnimal));
+ guarded();
+});
+test('reminder form preserves date and removes cancelled item using simulated API only',async t=>{
+ const {page,open,guarded}=await isolated(t,true);let items=[],createBody,cancelBody;
+ const syntheticReminder='22222222-2222-4222-8222-222222222222';
+ await page.route(origin+'/api/reminders/*',async route=>{
+  const req=route.request(),action=new URL(req.url()).pathname.split('/').at(-1);
+  if(req.method()!=='POST'){await route.fulfill({status:405,json:{error:'wrong method'}});return}
+  if(action==='list'){await route.fulfill({json:{ok:true,reminders:items}});return}
+  if(action==='create'){createBody=req.postDataJSON();items=[{...createBody,id:syntheticReminder,animal_id:syntheticAnimal,status:'active'}];await route.fulfill({json:{ok:true,reminder:items[0]}});return}
+  if(action==='cancel'){cancelBody=req.postDataJSON();items=[];await route.fulfill({json:{ok:true}});return}
+  await route.abort();
+ });
+ await open('/scansiona/animali/'+syntheticAnimal);
+ await expect(page.getByText('Nessun promemoria attivo.')).toBeVisible();
+ await page.getByPlaceholder('Titolo (es. Richiamo trivalente)').fill('Promemoria sintetico');
+ await page.locator('input[type=date]').fill('2027-01-15');
+ await page.getByRole('button',{name:'Aggiungi',exact:true}).click();
+ await expect(page.getByText('VACCINO — Promemoria sintetico',{exact:true})).toBeVisible();
+ assert.deepEqual(createBody,{animalId:syntheticAnimal,type:'vaccino',title:'Promemoria sintetico',due_date:'2027-01-15'});
+ await expect(page.getByText('Scadenza: 2027-01-15')).toBeVisible();
+ await page.getByRole('button',{name:'Annulla',exact:true}).click();
+ await expect(page.getByText('Nessun promemoria attivo.')).toBeVisible();
+ assert.deepEqual(cancelBody,{id:syntheticReminder});guarded();
+});
+

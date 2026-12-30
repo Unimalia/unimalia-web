@@ -56,6 +56,10 @@ def main():
         ('disabled-adoption','/api/adoption/applications?role=applicant','GET',lambda s,h,b: s == 200 and 'application/json' in h.get('content-type','') and index_denied(h) and json.loads(b) == {'enabled':False}),
         ('anonymous-owner-access','/api/owner/animals/11111111-1111-4111-8111-111111111111/access','GET',lambda s,h,b: s == 404 and 'application/json' in h.get('content-type','') and index_denied(h)),
     ])
+    for action in ('create', 'list', 'cancel'):
+        cases.append(('anonymous-reminder-'+action, '/api/reminders/'+action, 'POST', lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)))
+    cases.append(('anonymous-grant-revoke','/api/owner/grants/11111111-1111-4111-8111-111111111111/revoke','POST',lambda s,h,b: s == 401 and index_denied(h)))
+    cases.append(('anonymous-reminder-cron','/api/cron/daily','POST',lambda s,h,b: s == 401 and index_denied(h)))
     for name,path in [('checkout','/api/billing/checkout'),('webhook','/api/stripe/webhook')]:
         cases.append(('blocked-'+name,path,'POST',lambda s,h,b: s == 403 and 'text/plain' in h.get('content-type','') and b == b'Not available' and index_denied(h)))
     failed = 0
@@ -74,3 +78,4 @@ def main():
 
 if __name__ == '__main__':
     sys.exit(main())
+

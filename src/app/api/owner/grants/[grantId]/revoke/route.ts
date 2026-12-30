@@ -42,7 +42,7 @@ export async function POST(
     } = await supabase.auth.getUser();
 
     if (userErr) {
-      return NextResponse.json({ error: userErr.message }, { status: 401 });
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
     if (!user) {
@@ -58,19 +58,11 @@ export async function POST(
       .maybeSingle<GrantRow>();
 
     if (gErr) {
-      return NextResponse.json({ error: gErr.message }, { status: 500 });
+      return NextResponse.json({ error: "Errore revoca grant" }, { status: 500 });
     }
 
     if (!grant) {
       return NextResponse.json({ error: "Grant not found" }, { status: 404 });
-    }
-
-    if (grant.grantee_type !== "organization") {
-      return NextResponse.json({ error: "Grant type non supportato" }, { status: 400 });
-    }
-
-    if (grant.revoked_at || grant.status === "revoked") {
-      return NextResponse.json({ ok: true }, { status: 200 });
     }
 
     const { data: animal, error: aErr } = await supabase
@@ -80,15 +72,19 @@ export async function POST(
       .maybeSingle<AnimalOwnerRow>();
 
     if (aErr) {
-      return NextResponse.json({ error: aErr.message }, { status: 500 });
+      return NextResponse.json({ error: "Errore revoca grant" }, { status: 500 });
     }
 
-    if (!animal) {
-      return NextResponse.json({ error: "Animal not found" }, { status: 404 });
+    if (!animal || animal.owner_id !== user.id) {
+      return NextResponse.json({ error: "Grant not found" }, { status: 404 });
     }
 
-    if (animal.owner_id !== user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (grant.grantee_type !== "organization") {
+      return NextResponse.json({ error: "Grant type non supportato" }, { status: 400 });
+    }
+
+    if (grant.revoked_at || grant.status === "revoked") {
+      return NextResponse.json({ ok: true }, { status: 200 });
     }
 
     const nowIso = new Date().toISOString();
@@ -101,16 +97,18 @@ export async function POST(
         status: "revoked",
       })
       .eq("id", grantId)
+      .eq("animal_id", grant.animal_id)
+      .eq("grantee_type", "organization")
       .is("revoked_at", null);
 
     if (updErr) {
-      return NextResponse.json({ error: updErr.message }, { status: 500 });
+      return NextResponse.json({ error: "Errore revoca grant" }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true }, { status: 200 });
-  } catch (error: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Errore revoca grant" },
+      { error: "Errore revoca grant" },
       { status: 500 }
     );
   }
