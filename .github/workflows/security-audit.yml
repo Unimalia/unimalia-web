@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -37,7 +37,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Install Chromium for isolated anonymous UI
         if: github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
-        run: npx --no-install playwright install chromium
+        run: npx --no-install playwright install --with-deps chromium
       - name: Integrated candidate - build and local denial smoke
         if: github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
         env:
@@ -55,29 +55,3 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           python3 scripts/ci-isolated-smoke.py
           node --test scripts/ci-browser-smoke.mjs
-      - name: Probe dependency remediation without modifying checkout
-        if: always() && !cancelled() && github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
-        timeout-minutes: 4
-        run: |
-          clone=$(mktemp -d)
-          trap 'rm -rf "$clone"' EXIT
-          cp package.json package-lock.json "$clone/"
-          (cd "$clone" && npm audit fix --package-lock-only --ignore-scripts --no-fund --audit-level=moderate --json > result.json) || true
-          python3 - "$clone" <<'PYCODE'
-          import json, pathlib, sys, hashlib, difflib
-          base=pathlib.Path('.'); candidate=pathlib.Path(sys.argv[1])
-          try:
-              report=json.loads((candidate/'result.json').read_text())
-              audit=report.get('audit',report)
-              print('PROBE AUDIT:',json.dumps(audit.get('metadata',{}).get('vulnerabilities',{})))
-              if report.get('error'): print('PROBE ERROR:',report['error'].get('code','unknown'))
-              print('PROBE MANIFEST SAME:',(base/'package.json').read_bytes()==(candidate/'package.json').read_bytes())
-              old=(base/'package-lock.json').read_text(); new=(candidate/'package-lock.json').read_text()
-              print('PROBE LOCK SHA256:',hashlib.sha256(new.encode()).hexdigest())
-              patch=''.join(difflib.unified_diff(old.splitlines(keepends=True),new.splitlines(keepends=True),fromfile='a/package-lock.json',tofile='b/package-lock.json'))
-              if len(patch)<=60000:
-                  print('BEGIN LOCK PROPOSAL'); print(patch,end=''); print('END LOCK PROPOSAL')
-              else: print('PROBE PATCH TOO LARGE: manual review required')
-          except (OSError,ValueError,TypeError) as err:
-              print('PROBE BLOCKED:',type(err).__name__)
-          PYCODE
