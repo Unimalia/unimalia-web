@@ -46,3 +46,21 @@ export function isolatedE2ETarget(env: Record<string, string | undefined>) {
   }
   return { baseURL: target.origin, local };
 }
+
+// Fail before Playwright starts a local dev server, not just before a test logs in.
+export function isolatedLocalServerCommand(target: ReturnType<typeof isolatedE2ETarget>, env: Record<string, string | undefined>) {
+  const url = new URL(target.baseURL);
+  if (!target.local || !LOOPBACK.has(url.hostname) || url.protocol !== "http:") {
+    throw new Error("Local E2E server requires an HTTP loopback origin");
+  }
+  if (env.UNIMALIA_DEPLOYMENT_MODE !== "staging") {
+    throw new Error("Local E2E server requires explicit staging deployment mode");
+  }
+  for (const key of Object.keys(env)) {
+    if (/^(RESEND_|STRIPE_|CLOUDFLARE_R2_|AWS_|IMAGING_AWS_|SENTRY_DSN|SENTRY_AUTH_TOKEN|NEXT_PUBLIC_SENTRY_DSN)/.test(key) && env[key]?.trim()) {
+      throw new Error("External integration configured for local E2E: " + key);
+    }
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  return "npm run dev -- --hostname " + host + " --port " + (url.port || "80");
+}
