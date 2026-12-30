@@ -174,7 +174,6 @@ export async function GET(req: Request) {
     }
 
     const supabase = await createServerSupabaseClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -184,6 +183,8 @@ export async function GET(req: Request) {
     if (userErr || !user) {
       return notFoundResponse();
     }
+
+    const admin = supabaseAdmin();
 
     let q = admin
       .from("animal_access_requests")
@@ -256,7 +257,6 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const supabase = await createServerSupabaseClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -266,6 +266,8 @@ export async function POST(req: Request) {
     if (userErr || !user) {
       return notFoundResponse();
     }
+
+    const admin = supabaseAdmin();
 
     const body = await req.json().catch(() => null);
 

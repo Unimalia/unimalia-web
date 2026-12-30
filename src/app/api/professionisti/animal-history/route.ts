@@ -154,7 +154,6 @@ async function ensureProfessionalAnimalAccess(userId: string, animalId: string) 
 export async function GET(req: NextRequest) {
   try {
     const supabase = await createClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -164,6 +163,8 @@ export async function GET(req: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     }
+
+    const admin = supabaseAdmin();
 
     const animalId = (req.nextUrl.searchParams.get("animalId") || "").trim();
 
@@ -215,7 +216,6 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -225,6 +225,8 @@ export async function POST(req: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     }
+
+    const admin = supabaseAdmin();
 
     const body = await req.json().catch(() => null);
 

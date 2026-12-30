@@ -1,5 +1,6 @@
 """Verify a credential-free, loopback-only production build. Not a DB/E2E test."""
 import http.client
+import json
 import re
 import sys
 import time
@@ -47,6 +48,12 @@ def main():
         cases.append(('anonymous-'+name,path,'GET',lambda s,h,b: s in (401,403) and 'application/json' in h.get('content-type','') and index_denied(h)))
     cases.extend([
         ('anonymous-grant-check','/api/professionisti/grants/check?animal_id=11111111-1111-4111-8111-111111111111','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-notifications','/api/owner/notifications','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-scanner','/api/professionisti/animals/find?q=11111111-1111-4111-8111-111111111111','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-history','/api/professionisti/animal-history?animalId=11111111-1111-4111-8111-111111111111','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-access-requests','/api/owner/access-requests?animalId=11111111-1111-4111-8111-111111111111','GET',lambda s,h,b: s == 404 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-dicom-status','/api/clinic/imaging/multipart/status?uploadId=synthetic-unassigned','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('disabled-adoption','/api/adoption/applications?role=applicant','GET',lambda s,h,b: s == 200 and 'application/json' in h.get('content-type','') and index_denied(h) and json.loads(b) == {'enabled':False}),
         ('anonymous-owner-access','/api/owner/animals/11111111-1111-4111-8111-111111111111/access','GET',lambda s,h,b: s == 404 and 'application/json' in h.get('content-type','') and index_denied(h)),
     ])
     for name,path in [('checkout','/api/billing/checkout'),('webhook','/api/stripe/webhook')]:
@@ -57,7 +64,7 @@ def main():
             s,h,b=call(path,method)
             ok=bool(check(s,h,b))
             print(f'{"PASS" if ok else "FAIL"}: {name} HTTP {s}', flush=True)
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException, ValueError):
             ok=False
             print(f'FAIL: {name} transport', flush=True)
         failed += not ok

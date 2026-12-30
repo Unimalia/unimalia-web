@@ -63,7 +63,6 @@ export async function GET(req: Request) {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
 
-    const admin = supabaseAdmin();
 
     const { data: userData, error: userErr } = await supabase.auth.getUser(token);
     const user = userData?.user;
@@ -71,6 +70,8 @@ export async function GET(req: Request) {
     if (userErr || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const admin = supabaseAdmin();
 
     const { searchParams } = new URL(req.url);
     const uploadId = String(searchParams.get("uploadId") || "").trim();
