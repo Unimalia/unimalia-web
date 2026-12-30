@@ -15,6 +15,7 @@ import { PageShell } from "@/_components/ui/page-shell";
 import { ButtonPrimary, ButtonSecondary } from "@/_components/ui/button";
 import { AnimalCodes } from "@/_components/animal/animal-codes";
 import OwnerGrantNotifier from "@/_components/OwnerGrantNotifier";
+import VetInviteCard from "@/_components/animal/VetInviteCard";
 
 type Animal = {
   id: string;
@@ -155,7 +156,6 @@ export default function AnimalProfilePage() {
   const [animal, setAnimal] = useState<Animal | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [shareOpen, setShareOpen] = useState(false);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [events, setEvents] = useState<ClinicEventRow[]>([]);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -351,14 +351,7 @@ export default function AnimalProfilePage() {
           <ButtonSecondary href={`/identita/${animal.id}/emergenza`}>
             QR emergenza / medaglietta
           </ButtonSecondary>
-          <ButtonSecondary
-            href="#"
-            onClick={() => {
-              setShareOpen(true);
-            }}
-          >
-            Condividi al professionista
-          </ButtonSecondary>
+          <ButtonSecondary href="#invita-veterinario">Invita il tuo veterinario</ButtonSecondary>
           <Link
             href={`/profilo/richieste-accesso?animalId=${encodeURIComponent(id)}`}
             className="rounded-md border px-3 py-2 text-sm font-semibold hover:bg-neutral-50"
@@ -372,6 +365,7 @@ export default function AnimalProfilePage() {
       <OwnerGrantNotifier animalId={animal.id} />
 
       <div className="flex flex-col gap-6">
+        <VetInviteCard />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-[#6f7d91]">
             Creato il {new Date(animal.created_at).toLocaleDateString("it-IT")}
@@ -664,64 +658,6 @@ export default function AnimalProfilePage() {
         </div>
       </div>
 
-      {shareOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
-          <div className="w-full max-w-lg rounded-[1.75rem] border border-[#e3e9f0] bg-white p-5 shadow-xl sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-base font-semibold text-[#30486f]">
-                  Condividi al professionista
-                </div>
-                <div className="mt-1 text-sm text-[#5f708a]">
-                  Scegli come condividere questa identità con un veterinario.
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShareOpen(false)}
-                className="rounded-xl border border-[#d7dfe9] bg-white px-3 py-2 text-sm font-semibold text-[#30486f] hover:bg-[#f8fbff]"
-              >
-                Chiudi
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-3">
-              <button
-                type="button"
-                className="w-full rounded-[1.25rem] border border-[#e3e9f0] bg-[#f8fbff] px-4 py-4 text-left text-sm font-semibold text-[#30486f]"
-                onClick={() => {
-                  alert("Veterinario di fiducia: non ancora impostato.");
-                  setShareOpen(false);
-                }}
-              >
-                Veterinario di fiducia
-                <div className="mt-1 text-xs font-normal leading-6 text-[#5f708a]">
-                  (In futuro: condivisione 1-click con il tuo vet.)
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className="w-full rounded-[1.25rem] border border-[#e3e9f0] bg-white px-4 py-4 text-left text-sm font-semibold text-[#30486f] hover:bg-[#f8fbff]"
-                onClick={() => {
-                  alert("Altro veterinario: flusso in definizione (nome/codice accesso).");
-                  setShareOpen(false);
-                }}
-              >
-                Condividi ad altro veterinario
-                <div className="mt-1 text-xs font-normal leading-6 text-[#5f708a]">
-                  (In futuro: ricerca per nome o codice di accesso.)
-                </div>
-              </button>
-            </div>
-
-            <div className="mt-4 text-xs text-[#6f7d91]">
-              Nota: questo pulsante non apre il portale professionisti.
-            </div>
-          </div>
-        </div>
-      ) : null}
     </PageShell>
   );
 }
