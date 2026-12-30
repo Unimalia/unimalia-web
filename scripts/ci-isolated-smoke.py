@@ -45,8 +45,12 @@ def main():
     ]
     for name,path in [('me','/api/me'),('consult','/api/consult-requests'),('dicom','/api/clinic/imaging/multipart/list-drafts')]:
         cases.append(('anonymous-'+name,path,'GET',lambda s,h,b: s in (401,403) and 'application/json' in h.get('content-type','') and index_denied(h)))
+    cases.extend([
+        ('anonymous-grant-check','/api/professionisti/grants/check?animal_id=11111111-1111-4111-8111-111111111111','GET',lambda s,h,b: s == 401 and 'application/json' in h.get('content-type','') and index_denied(h)),
+        ('anonymous-owner-access','/api/owner/animals/11111111-1111-4111-8111-111111111111/access','GET',lambda s,h,b: s == 404 and 'application/json' in h.get('content-type','') and index_denied(h)),
+    ])
     for name,path in [('checkout','/api/billing/checkout'),('webhook','/api/stripe/webhook')]:
-        cases.append(('blocked-'+name,path,'POST',lambda s,h,b: s == 403 and 'application/json' in h.get('content-type','') and index_denied(h)))
+        cases.append(('blocked-'+name,path,'POST',lambda s,h,b: s == 403 and 'text/plain' in h.get('content-type','') and b == b'Not available' and index_denied(h)))
     failed = 0
     for name,path,method,check in cases:
         try:

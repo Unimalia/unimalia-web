@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInThisContext} from 'node:vm';
+import ts from 'typescript';
+import {NextResponse} from 'next/server.js';
+const compile=path=>runInThisContext('(function(exports,require){'+ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})');
+const validators={};compile('src/lib/server/validators.ts')(validators,()=>{throw new Error('unexpected import')});
+const route=compile('src/app/api/professionisti/grants/check/route.ts');
+const animal='11111111-1111-4111-8111-111111111111';
+const org='synthetic-clinic';
+const row={id:'synthetic-grant',grantee_id:org,grantee_type:'organization',status:'active',valid_from:null,valid_to:null,revoked_at:null,scope_read:true,scope_write:false,scope_upload:false};
+function setup(t, config={}) {
+ const calls=[];
+ const getUser=t.mock.fn(async()=>({data:{user:config.anon?null:{id:'synthetic-user'}},error:config.authError?new Error('auth failed'):null}));
+ const query={select:()=>query,eq:(key,v)=>{calls.push([key,v]);return query},is:(key,v)=>{calls.push([key,v]);return query},returns:async()=>({data:config.rows??[row],error:config.queryError??null})};
+ const from=t.mock.fn(()=>query);
+ const admin=t.mock.fn(()=>{if(config.noAdmin)throw new Error('missing local admin configuration');return {from}});
+ const getOrg=t.mock.fn(async()=>config.noOrg?null:org);
+ const imports={'next/server':{NextResponse},'@/lib/supabase/server':{createServerSupabaseClient:async()=>({auth:{getUser}}),supabaseAdmin:admin},'@/lib/professionisti/org':{getProfessionalOrgId:getOrg},'@/lib/server/validators':validators};
+ const exports={};route(exports,n=>{assert.ok(Object.hasOwn(imports,n));return imports[n]});
+ const call=async(id=animal)=>{const response=await exports.GET(new Request('http://127.0.0.1/api/professionisti/grants/check?animal_id='+encodeURIComponent(id)));return {status:response.status,body:await response.json()}};
+ return {call,admin,getOrg,from,calls,getUser};
+}
+test('anonymous without privileged config gets 401, no privileged client',async t=>{const s=setup(t,{anon:true,noAdmin:true});const r=await s.call();assert.equal(r.status,401);assert.equal(r.body.hasGrant,false);assert.equal(s.admin.mock.callCount(),0);assert.equal(s.getOrg.mock.callCount(),0)});
+test('auth error does not initialize privileged client',async t=>{const s=setup(t,{authError:true,noAdmin:true});assert.equal((await s.call()).status,401);assert.equal(s.admin.mock.callCount(),0)});
+test('invalid animal identifier rejected before auth or admin',async t=>{const s=setup(t);assert.equal((await s.call('invalid')).status,400);assert.equal(s.getUser.mock.callCount(),0);assert.equal(s.admin.mock.callCount(),0)});
+test('owner without professional context sees no grant and no grant query',async t=>{const s=setup(t,{noOrg:true});const r=await s.call();assert.equal(r.status,200);assert.equal(r.body.hasGrant,false);assert.equal(s.from.mock.callCount(),0)});
+test('active organization grant checked against exact animal and organization',async t=>{const s=setup(t);const r=await s.call();assert.equal(r.status,200);assert.equal(r.body.hasGrant,true);assert.equal(r.body.matchedGranteeId,org);assert.deepEqual(s.calls,[['animal_id',animal],['grantee_type','organization'],['grantee_id',org],['revoked_at',null]])});
+test('missing or inactive grant denied',async t=>{for(const rows of [[],[{...row,status:'revoked'}],[{...row,scope_read:false}]]){const r=await setup(t,{rows}).call();assert.equal(r.body.hasGrant,false)}});
+test('future start and expired end denied',async t=>{for(const grant of [{...row,valid_from:'2099-01-01T00:00:00Z'},{...row,valid_to:'2000-01-01T00:00:00Z'}])assert.equal((await setup(t,{rows:[grant]}).call()).body.hasGrant,false)});
+test('invalid start or end fails closed',async t=>{for(const fields of [{valid_from:'invalid'},{valid_to:'invalid'},{valid_from:''},{valid_to:''}])assert.equal((await setup(t,{rows:[{...row,...fields}]}).call()).body.hasGrant,false)});
+test('database error denies grant',async t=>{const r=await setup(t,{queryError:new Error('synthetic db error')}).call();assert.equal(r.status,500);assert.equal(r.body.hasGrant,false)});

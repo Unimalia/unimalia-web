@@ -39,7 +39,6 @@ export async function GET(req: Request) {
     }
 
     const supabase = await createServerSupabaseClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -70,6 +69,7 @@ export async function GET(req: Request) {
       });
     }
 
+    const admin = supabaseAdmin();
     const { data: grants, error: grantError } = await admin
       .from("animal_access_grants")
       .select(
@@ -96,15 +96,15 @@ export async function GET(req: Request) {
         if (g.status !== "active") return false;
         if (!g.scope_read && !g.scope_write && !g.scope_upload) return false;
 
-        if (g.valid_from) {
+        if (g.valid_from !== null) {
           const validFromMs = new Date(g.valid_from).getTime();
-          if (!Number.isNaN(validFromMs) && validFromMs > now) return false;
+          if (!Number.isFinite(validFromMs) || validFromMs > now) return false;
         }
 
-        if (!g.valid_to) return true;
+        if (g.valid_to === null) return true;
 
         const validToMs = new Date(g.valid_to).getTime();
-        if (Number.isNaN(validToMs)) return false;
+        if (!Number.isFinite(validToMs)) return false;
 
         return validToMs > now;
       }) ?? null;
