@@ -14,7 +14,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -35,3 +35,19 @@ jobs:
       - name: Public audit logic regression tests
         if: always() && !cancelled() && github.event_name != 'schedule'
         run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Integrated candidate - build and local denial smoke
+        if: github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
+        env:
+          UNIMALIA_DEPLOYMENT_MODE: staging
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:1
+          SUPABASE_URL: http://127.0.0.1:1
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-not-a-credential
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          # Only construction of public client is exercised, no DB exists at this URL.
+          # Never provide privileged, payment, mail, object storage or monitoring credentials.
+          npm run build
+          npm run start -- --hostname 127.0.0.1 --port 3199 > /tmp/unimalia-ci-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python3 scripts/ci-isolated-smoke.py

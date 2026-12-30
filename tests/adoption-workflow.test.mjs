@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import ts from "typescript";
+const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const {outputText}=ts.transpileModule(read("src/lib/adoptionWorkflow.ts"),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});
+const {adoptionRole,allowedAdoptionActions,normalizeAdoptionMessage,associationAdoptionPremium}=await import("data:text/javascript;base64,"+Buffer.from(outputText).toString("base64"));
+test("applicant cannot approve and shelter cannot withdraw; terminal states stay closed",()=>{assert.equal(adoptionRole("admin"),null);assert.deepEqual(allowedAdoptionActions("applicant","submitted"),["withdrawn"]);assert.deepEqual(allowedAdoptionActions("shelter","reviewing"),["approved","declined"]);assert.deepEqual(allowedAdoptionActions("shelter","withdrawn"),[]);});
+test("private messages are limited to necessary text",()=>{assert.equal(normalizeAdoptionMessage(" hi "),"hi");assert.equal(normalizeAdoptionMessage("x".repeat(1001)),null);assert.equal(normalizeAdoptionMessage({}),null);});
+test("association Premium has no time expiry while awaiting actual transfer",()=>{assert.equal(associationAdoptionPremium(true,null),true);assert.equal(associationAdoptionPremium(false,null),false);assert.equal(associationAdoptionPremium(true,"2026-12-28T00:00:00Z"),false);});
+test("server requires verified email, feature flag and same origin",()=>{const r=read("src/app/api/adoption/applications/route.ts");assert.match(r,/email_confirmed_at/);assert.match(r,/UNIMALIA_ADOPTION_APPLICATIONS_ENABLED==="true"/);assert.match(r,/req\.headers\.get\("origin"\)!==new URL\(req\.url\)\.origin/);});
+test("SQL role isolation, bounded operations and one selected candidate; no ownership changes",()=>{const sql=read("scripts/adoption-workflow-staging.sql");assert.match(sql,/enable row level security/);assert.match(sql,/from public,anon,authenticated/);assert.match(sql,/m\.user_id=p_user and m\.revoked_at is null/);assert.match(sql,/a\.applicant_id<>p_user/);assert.match(sql,/where status='approved'/);assert.match(sql,/for update/);assert.match(sql,/interval '24 hours'\)>=5/);assert.match(sql,/interval '1 hour'\)>=10/);assert.doesNotMatch(sql,/update public\.animals|update public\.adoption_animals/);});
