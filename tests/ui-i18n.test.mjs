@@ -57,7 +57,7 @@ test("shared language selector renders on server without browser storage or exte
 test("provider wraps app while untranslated root document and URLs remain Italian", () => {
   const layout = read("src/app/layout.tsx");
   assert.match(layout, /<html lang="it">/);
-  assert.match(layout, /<LanguageProvider><AppShell>\{children\}<\/AppShell><\/LanguageProvider>/);
+  assert.match(layout, /<LanguageProvider>\s*<InstallAppProvider>\s*<AppShell>\{children\}<\/AppShell>\s*<\/InstallAppProvider>\s*<\/LanguageProvider>/);
   assert.match(read("src/app/page.tsx"), /<LanguageSelect\s*\/>/);
   assert.match(read("src/_components/AppShellClient.tsx"), /<LanguageSelect\s*\/>/);
   assert.match(read("src/_components/AppShell.tsx"), /<LanguageSelect\s*\/>/);
