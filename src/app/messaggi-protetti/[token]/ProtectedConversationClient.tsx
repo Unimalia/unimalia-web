@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { SecurityChallenge } from "@/_components/ui/security-challenge";
+import { TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 
 type Message = {
   id: string;
@@ -50,6 +52,8 @@ export default function ProtectedConversationClient({
   const [message, setMessage] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [loading, setLoading] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -70,13 +74,17 @@ export default function ProtectedConversationClient({
       return;
     }
 
+    if (!challengeToken) {
+      setErrorMsg("Completa il controllo di sicurezza.");
+      return;
+    }
     setLoading(true);
 
     try {
       const res = await fetch("/api/reports/conversation-reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, message: message.trim(), website: honeypot }),
+        body: JSON.stringify({ token, message: message.trim(), website: honeypot, turnstileToken: challengeToken }),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -100,6 +108,8 @@ export default function ProtectedConversationClient({
       setErrorMsg("Errore di rete o server.");
     } finally {
       setLoading(false);
+      setChallengeToken(null);
+      setChallengeAttempt((value) => value + 1);
     }
   }
 
@@ -191,6 +201,7 @@ export default function ProtectedConversationClient({
             <label className="grid gap-2 text-sm font-semibold text-[#30486f]">
               Rispondi
               <textarea
+                maxLength={4000}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Scrivi qui la tua risposta..."
@@ -198,10 +209,11 @@ export default function ProtectedConversationClient({
               />
             </label>
 
+            <SecurityChallenge action={TURNSTILE_ACTIONS.reply} attempt={challengeAttempt} onToken={setChallengeToken} />
             <div className="mt-5">
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !challengeToken}
                 className="inline-flex items-center justify-center rounded-full bg-[#30486f] px-5 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_rgba(48,72,111,0.18)] transition hover:bg-[#263b59] disabled:opacity-60"
               >
                 {loading ? "Invio..." : "Invia risposta"}

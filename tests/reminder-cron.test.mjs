@@ -48,7 +48,7 @@ function setup({env={}, rows=[reminder], delivery="ok", update="ok", readError=f
   compile("src/lib/seo/deployment.ts")(deployment,()=>{throw new Error("unexpected import");},process,FixedDate);
   const imports = {"@supabase/supabase-js":{createClient(){calls.push(["client"]);return db;}},
     "@/lib/email/resend":{resend,EMAIL_FROM_NO_REPLY:"sender@example.test"},
-    "@/lib/seo/deployment":deployment};
+    "@/lib/seo/deployment":deployment, "@/lib/notifications/web-push":{pushPublicKey:()=>null,notifyOwnerDevice:()=>{throw new Error("disabled push called")}}};
   compile("src/app/api/cron/daily/route.ts")(route,name=>{assert.ok(Object.hasOwn(imports,name));return imports[name];},process,FixedDate);
   return {calls,run: (header=secret) => route.POST(new Request("http://127.0.0.1/synthetic",{method:"POST",headers:{"x-cron-secret":header}}))};
 }

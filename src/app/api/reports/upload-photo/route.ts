@@ -1,123 +1,59 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { createClient } from "@supabase/supabase-js";
+import sharp from "sharp";
+import { supabaseAdmin } from "@/lib/supabase/server";
+import { verifyChallenge, TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BUCKET = "animal-photos";
-const REPORTS_FOLDER = "reports";
 const MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024;
-
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
-
-const EXPLICITLY_UNSUPPORTED_IOS_TYPES = new Set([
-  "image/heic",
-  "image/heif",
-]);
-
-function extFromFileName(name: string, mime: string) {
-  const n = (name || "").toLowerCase();
-  const m = n.match(/\.([a-z0-9]+)$/);
-  const ext = m?.[1] || "";
-
-  if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) {
-    return ext === "jpeg" ? "jpg" : ext;
-  }
-
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  if (mime === "image/gif") return "gif";
-  return "jpg";
-}
-
-function randomSuffix() {
-  return Math.random().toString(36).slice(2, 10);
-}
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 export async function POST(req: Request) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-
-    if (!supabaseUrl || !serviceKey) {
-      return NextResponse.json({ error: "Server error" }, { status: 500 });
+    const size = Number(req.headers.get("content-length"));
+    if (size > MAX_FILE_SIZE_BYTES + 256 * 1024) {
+      return NextResponse.json({ error: "File troppo grande." }, { status: 413 });
     }
-
     const form = await req.formData();
     const file = form.get("file");
-
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: "Bad request" }, { status: 400 });
+    if (!(file instanceof File) || !ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) {
+      return NextResponse.json({ error: "Formato non valido. Usa JPG, PNG, WEBP o GIF." }, { status: 400 });
     }
-
-    const mime = String(file.type || "").toLowerCase();
-
-    if (EXPLICITLY_UNSUPPORTED_IOS_TYPES.has(mime)) {
-      return NextResponse.json(
-        {
-          error:
-            "Formato HEIC/HEIF non supportato. Salva o esporta la foto come JPG, PNG, WEBP o GIF e riprova.",
-        },
-        { status: 400 }
-      );
+    if (!file.size || file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json({ error: "File troppo grande (max 8 MB)." }, { status: 413 });
     }
-
-    if (!ALLOWED_MIME_TYPES.has(mime)) {
-      return NextResponse.json(
-        { error: "Formato file non valido." },
-        { status: 400 }
-      );
+    // A separate challenge is mandatory; the publication challenge is single-use.
+    if (!await verifyChallenge(form.get("turnstileToken"), TURNSTILE_ACTIONS.photo, req.url, process.env.TURNSTILE_SECRET_KEY)) {
+      return NextResponse.json({ error: "Completa nuovamente il controllo di sicurezza della foto." }, { status: 403 });
     }
-
-    if (file.size <= 0 || file.size > MAX_FILE_SIZE_BYTES) {
-      return NextResponse.json(
-        { error: "File troppo grande (max 8 MB)." },
-        { status: 400 }
-      );
+    let image: Buffer;
+    try {
+      // Decode actual image, limit decompression, remove EXIF/GPS and trailing
+      // payloads. Static WEBP output also safely normalizes animated GIFs.
+      const decoder = sharp(Buffer.from(await file.arrayBuffer()), { limitInputPixels: 25_000_000, animated: false });
+      const metadata = await decoder.metadata();
+      if (!["jpeg", "png", "webp", "gif"].includes(metadata.format || "")) {
+        return NextResponse.json({ error: "Formato immagine non valido." }, { status: 400 });
+      }
+      image = await decoder.rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 85 }).toBuffer();
+    } catch {
+      return NextResponse.json({ error: "Immagine non valida o troppo grande." }, { status: 400 });
     }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    const supaAdmin = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
+    const admin = supabaseAdmin();
+    const path = `reports/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.webp`;
+    const { error } = await admin.storage.from(BUCKET).upload(path, image, {
+      upsert: false, contentType: "image/webp", cacheControl: "3600",
     });
-
-    const ext = extFromFileName(file.name, mime);
-    const fileName = `report_${Date.now()}_${randomSuffix()}.${ext}`;
-    const dayKey = new Date().toISOString().slice(0, 10);
-    const path = `${REPORTS_FOLDER}/${dayKey}/${crypto.randomUUID()}_${fileName}`;
-
-    const { error: upErr } = await supaAdmin.storage
-      .from(BUCKET)
-      .upload(path, buffer, {
-        upsert: false,
-        contentType: mime || "image/jpeg",
-        cacheControl: "3600",
-      });
-
-    if (upErr) {
-      console.error("report photo upload storage error");
-      return NextResponse.json({ error: "Server error" }, { status: 500 });
-    }
-
-    const { data: pub } = supaAdmin.storage.from(BUCKET).getPublicUrl(path);
-    const publicUrl = pub?.publicUrl ? `${pub.publicUrl}?t=${Date.now()}` : "";
-
-    if (!publicUrl) {
-      return NextResponse.json({ error: "Server error" }, { status: 500 });
-    }
-
-    return NextResponse.json({ publicUrl }, { status: 200 });
+    if (error) return NextResponse.json({ error: "Caricamento non riuscito." }, { status: 500 });
+    const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
+    if (!data.publicUrl) return NextResponse.json({ error: "Caricamento non riuscito." }, { status: 500 });
+    return NextResponse.json({ publicUrl: data.publicUrl });
   } catch {
-    console.error("report photo upload error");
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Caricamento non riuscito." }, { status: 500 });
   }
 }

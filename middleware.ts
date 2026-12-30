@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isSensitiveMutationPath, isSameOriginMutation } from "./src/lib/security/request-boundary";
 
 function cspValue(value: string) {
   return value.replace(/\s{2,}/g, " ").trim();
@@ -41,8 +42,6 @@ function buildCsp(nonce: string, localCollaudo = false) {
       https://maps.gstatic.com
       https://cdn.iubenda.com
       https://embeds.iubenda.com
-      https://www.googletagmanager.com
-      https://www.google-analytics.com
       https://challenges.cloudflare.com;
 
     script-src-elem 'self' 'nonce-${nonce}' 'strict-dynamic'
@@ -51,8 +50,6 @@ function buildCsp(nonce: string, localCollaudo = false) {
       https://maps.gstatic.com
       https://cdn.iubenda.com
       https://embeds.iubenda.com
-      https://www.googletagmanager.com
-      https://www.google-analytics.com
       https://challenges.cloudflare.com;
 
     script-src-attr 'none';
@@ -61,16 +58,13 @@ function buildCsp(nonce: string, localCollaudo = false) {
     style-src-elem 'self' 'unsafe-inline' https://cdn.iubenda.com;
     style-src-attr 'unsafe-inline';
 
-    img-src 'self' data: blob: https: https://*.googleusercontent.com https://*.gstatic.com https://www.google-analytics.com https://www.googletagmanager.com;
+    img-src 'self' data: blob: https: https://*.googleusercontent.com https://*.gstatic.com;
     font-src 'self' data: https:;
     connect-src 'self'${localCollaudo ? ' http://127.0.0.1:54321 ws://127.0.0.1:54321' : ''}
       https://*.supabase.co
       https://maps.googleapis.com
       https://*.googleapis.com
       https://maps.gstatic.com
-      https://www.google-analytics.com
-      https://region1.google-analytics.com
-      https://www.googletagmanager.com
       https://challenges.cloudflare.com
       https://o4511234121138176.ingest.de.sentry.io
       https://*.r2.cloudflarestorage.com;
@@ -96,6 +90,12 @@ export function middleware(req: NextRequest) {
     pathname.startsWith("/api/_debug")
   ) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  if (isSensitiveMutationPath(pathname) && !isSameOriginMutation(req)) {
+    return NextResponse.json({ error: "Richiesta non autorizzata" }, {
+      status: 403, headers: { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" },
+    });
   }
 
   // bypass statici e api
@@ -128,7 +128,8 @@ export function middleware(req: NextRequest) {
   // hardening base (safe)
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  const privateLink = /^\/(e|a|emergency|azione|claim|verifica|messaggi-protetti|gestisci-annuncio|imaging|auth|profilo|superadmin|identita|animali|billing)(?:\/|$)/.test(pathname);
+  response.headers.set("Referrer-Policy", privateLink ? "no-referrer" : "strict-origin-when-cross-origin");
   response.headers.set(
     "Strict-Transport-Security",
     "max-age=63072000; includeSubDomains; preload"
@@ -146,6 +147,8 @@ export const config = {
   matcher: [
     "/api/debug/:path*",
     "/api/_debug/:path*",
+    "/api/superadmin/:path*",
+    "/api/profile/:path*",
     {
       source:
         "/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|manifest.webmanifest).*)",

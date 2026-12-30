@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Turnstile } from "@marsidev/react-turnstile";
+import { SecurityChallenge } from "@/_components/ui/security-challenge";
+import { TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import LocationPicker from "../../_components/LocationPicker";
@@ -93,6 +95,8 @@ export default function NuovoSmarrimentoClient() {
   const [contactMode, setContactMode] = useState<ContactMode>("protected");
   const [consent, setConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [photoChallengeToken, setPhotoChallengeToken] = useState<string | null>(null);
+  const [photoChallengeAttempt, setPhotoChallengeAttempt] = useState(0);
 
   const [photo, setPhoto] = useState<File | null>(null);
   const [uploadedPhoto, setUploadedPhoto] = useState<{ file: File; url: string } | null>(null);
@@ -193,8 +197,8 @@ export default function NuovoSmarrimentoClient() {
 
     if (uploadedPhoto?.file === photo) return uploadedPhoto.url;
 
-    if (!turnstileToken) {
-      throw new Error("Completa il controllo di sicurezza prima di caricare la foto.");
+    if (!photoChallengeToken) {
+      throw new Error("Completa il controllo di sicurezza della foto.");
     }
 
     const mime = String(photo.type || "").toLowerCase();
@@ -209,7 +213,8 @@ export default function NuovoSmarrimentoClient() {
 
     const formData = new FormData();
     formData.append("file", photo);
-    formData.append("turnstileToken", turnstileToken);
+    formData.append("turnstileToken", photoChallengeToken);
+    setPhotoChallengeToken(null);
 
     const uploadRes = await withTimeout(
       fetch("/api/reports/upload-photo", {
@@ -273,6 +278,10 @@ export default function NuovoSmarrimentoClient() {
       return;
     }
 
+    if (photo && uploadedPhoto?.file !== photo && !photoChallengeToken) {
+      setResultMsg("Completa il controllo di sicurezza della foto.");
+      return;
+    }
     if (!turnstileToken) {
       setResultMsg("Completa il controllo di sicurezza prima di pubblicare.");
       return;
@@ -363,6 +372,8 @@ export default function NuovoSmarrimentoClient() {
       setStage("idle");
       setTurnstileToken(null);
       setVerificationAttempt((attempt) => attempt + 1);
+      setPhotoChallengeToken(null);
+      setPhotoChallengeAttempt((attempt) => attempt + 1);
     }
   }
 
@@ -571,6 +582,7 @@ export default function NuovoSmarrimentoClient() {
 
               <div className="rounded-[24px] border border-[#e3e9f0] bg-white p-5 shadow-sm">
                 <p className="text-sm font-semibold text-[#30486f]">Controllo sicurezza</p>
+                {photo && uploadedPhoto?.file !== photo ? <SecurityChallenge action={TURNSTILE_ACTIONS.photo} attempt={photoChallengeAttempt} onToken={setPhotoChallengeToken} label="Verifica caricamento foto" /> : null}
 
                 {!turnstileSiteKey ? (
                   <p className="mt-3 text-sm text-red-700">
@@ -582,6 +594,7 @@ export default function NuovoSmarrimentoClient() {
                       <Turnstile
                         key={verificationAttempt}
                         siteKey={turnstileSiteKey}
+                        options={{ action: TURNSTILE_ACTIONS.report }}
                         onSuccess={(token) => setTurnstileToken(token)}
                         onExpire={() => setTurnstileToken(null)}
                         onError={() => setTurnstileToken(null)}

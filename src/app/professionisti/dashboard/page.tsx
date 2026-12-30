@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hasTrustedVetRole } from "@/lib/authRoles";
 import ClinicAgendaDashboardWidget from "@/_components/professionisti/ClinicAgendaDashboardWidget";
 import { createServerSupabaseClient, supabaseAdmin } from "@/lib/supabase/server";
 
@@ -87,7 +88,7 @@ export default async function ProDashboardPage({
       .limit(1)
       .maybeSingle();
 
-    isVet = professional?.is_vet === true;
+    isVet = hasTrustedVetRole(user);
     displayName = professional?.display_name ?? null;
     category = professional?.category ?? null;
   }

@@ -9,10 +9,10 @@ HOST = '127.0.0.1'
 PORT = 3199
 
 
-def call(path, method='GET'):
+def call(path, method='GET', payload=None):
     conn = http.client.HTTPConnection(HOST, PORT, timeout=12)
     try:
-        conn.request(method, path, body=b'{}' if method == 'POST' else None,
+        conn.request(method, path, body=json.dumps(payload or {}).encode() if method == 'POST' else None,
                      headers={'Content-Type': 'application/json'} if method == 'POST' else {})
         response = conn.getresponse()
         return response.status, {k.lower(): v for k, v in response.getheaders()}, response.read(2_000_000)
@@ -62,6 +62,19 @@ def main():
     cases.append(('anonymous-reminder-cron','/api/cron/daily','POST',lambda s,h,b: s == 401 and index_denied(h)))
     for name,path in [('checkout','/api/billing/checkout'),('webhook','/api/stripe/webhook')]:
         cases.append(('blocked-'+name,path,'POST',lambda s,h,b: s == 403 and 'text/plain' in h.get('content-type','') and b == b'Not available' and index_denied(h)))
+    cases.extend([
+        ('push-disabled-anonymous','/api/push','GET',lambda s,h,b: s == 200 and json.loads(b) == {'enabled':False,'authenticated':False}),
+        ('push-cron-unauthorized','/api/cron/push','POST',lambda s,h,b: s == 401),
+        ('owner-history-anonymous','/api/owner/animals/11111111-1111-4111-8111-111111111111/history','GET',lambda s,h,b: s == 401 and index_denied(h)),
+        ('app-guide','/app','GET',lambda s,h,b: s == 200 and index_denied(h)),
+        ('push-guide','/app/notifiche','GET',lambda s,h,b: s == 200 and index_denied(h)),
+        ('turnstile-create-missing','/api/reports/create','POST',lambda s,h,b: s == 400),
+    ])
+    synthetic_payloads = [
+        ('turnstile-create-invalid','/api/reports/create',{'turnstileToken':'synthetic-invalid'},400),
+        ('turnstile-message-invalid','/api/reports/message',{'report_id':'11111111-1111-4111-8111-111111111111','message':'Synthetic message only','sender_email':'fixture@example.test','turnstileToken':'synthetic-invalid'},403),
+        ('turnstile-reply-invalid','/api/reports/conversation-reply',{'token':'synthetic_token_only_123456789','message':'Synthetic only','turnstileToken':'synthetic-invalid'},403),
+    ]
     failed = 0
     for name,path,method,check in cases:
         try:
@@ -72,7 +85,17 @@ def main():
             ok=False
             print(f'FAIL: {name} transport', flush=True)
         failed += not ok
-    print(f'{len(cases)-failed}/{len(cases)} isolated build smoke checks passed', flush=True)
+    for name,path,payload,expected in synthetic_payloads:
+        try:
+            status,headers,body=call(path,'POST',payload)
+            ok=status == expected and index_denied(headers)
+            print(f'{"PASS" if ok else "FAIL"}: {name} HTTP {status}',flush=True)
+        except (OSError,http.client.HTTPException,ValueError):
+            ok=False
+            print(f'FAIL: {name} transport',flush=True)
+        failed += not ok
+    total=len(cases)+len(synthetic_payloads)
+    print(f'{total-failed}/{total} isolated build smoke checks passed', flush=True)
     return int(bool(failed))
 
 

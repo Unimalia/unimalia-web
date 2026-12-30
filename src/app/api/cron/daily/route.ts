@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { resend, EMAIL_FROM_NO_REPLY } from "@/lib/email/resend";
 import { isNonPublicDeployment } from "@/lib/seo/deployment";
+import { notifyOwnerDevice, pushPublicKey } from "@/lib/notifications/web-push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -122,6 +123,16 @@ export async function POST(req: Request) {
         }
 
         animalSent++;
+        // Only notify the current owner when the reminder's email recipient is that owner.
+        if(pushPublicKey()){
+          try{
+            const {data:animal,error:animalError}=await supabase.from("animals").select("owner_id").eq("id",r.animal_id).maybeSingle();
+            if(!animalError&&animal?.owner_id){
+              const {data:auth,error:authError}=await supabase.auth.admin.getUserById(animal.owner_id);
+              if(!authError&&auth.user?.email_confirmed_at&&auth.user.email?.trim().toLowerCase()===r.recipient_email.trim().toLowerCase())await notifyOwnerDevice(animal.owner_id);
+            }
+          }catch{/* push never changes the email result */}
+        }
       } catch {
         if (accepted) animalUnconfirmed++;
         else animalFailed++;

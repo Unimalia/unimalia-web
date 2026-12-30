@@ -1,3 +1,5 @@
+import { hasTrustedProfessionalRole } from "@/lib/authRoles";
+import { getProfessionalOrgId } from "@/lib/professionisti/org";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, supabaseAdmin } from "@/lib/supabase/server";
 
@@ -57,6 +59,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     }
 
+    if (!hasTrustedProfessionalRole(user) || !(await getProfessionalOrgId(user.id))) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
+    }
+
     const body = await req.json().catch(() => null);
 
     if (!body) {
@@ -109,7 +115,7 @@ export async function POST(req: NextRequest) {
       const { data: profilesByEmail } = await admin
         .from("profiles")
         .select("id")
-        .ilike("email", email);
+        .eq("email", email);
 
       if (profilesByEmail) {
         profileIds.push(...profilesByEmail.map((p) => p.id));
@@ -153,7 +159,7 @@ export async function POST(req: NextRequest) {
       const { data } = await admin
         .from("animals")
         .select("id, name, species, chip_number, owner_id, pending_owner_email, owner_claim_status")
-        .ilike("pending_owner_email", email)
+        .eq("pending_owner_email", email)
         .returns<AnimalRow[]>();
 
       if (data) {

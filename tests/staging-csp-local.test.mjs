@@ -6,11 +6,15 @@ import ts from "typescript";
 const { outputText } = ts.transpileModule(readFileSync(new URL("../middleware.ts",import.meta.url),"utf8"),
   {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
 const load=runInThisContext(`(function(exports,require,process,crypto){${outputText}\n})`);
+const boundary = {};
+const boundaryText = ts.transpileModule(readFileSync(new URL("../src/lib/security/request-boundary.ts", import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+new Function("exports",boundaryText)(boundary);
 const local="http://127.0.0.1:54321";
 const staging={UNIMALIA_DEPLOYMENT_MODE:"staging",NEXT_PUBLIC_SUPABASE_URL:local,SUPABASE_URL:local};
 function csp(url,env) {
   const exports={};
   load(exports,name=>{
+    if(name==="./src/lib/security/request-boundary")return boundary;
     assert.equal(name,"next/server");
     return {NextResponse:{next:()=>new Response(null),json:(data,options)=>Response.json(data,options)}};
   },{env},{getRandomValues:b=>b.fill(0)});

@@ -2,7 +2,7 @@
 // to this catalogue. A new locale must be reviewed before it is selectable.
 const italian = {
   about: "Chi siamo", lost: "Smarrimenti", found: "Trovati / Avvistati",
-  reunions: "Lieti Fine", adoption: "Adozioni", services: "Servizi",
+  reunions: "Lieti Fine", adoption: "Adozioni", installApp: "Installa l’app", services: "Servizi",
   identity: "Identità animale", professionals: "Area professionisti",
   profile: "Profilo", contact: "Contattaci", language: "Lingua",
   partial: "Solo la navigazione è tradotta. Le altre sezioni sono in italiano.",
@@ -23,7 +23,7 @@ export const localeCatalog: Readonly<Record<string, LocaleDefinition>> = {
   it: { name: "Italiano", direction: "ltr", messages: italian },
   en: { name: "English", direction: "ltr", messages: {
     about: "About us", lost: "Lost pets", found: "Found / Sighted", reunions: "Reunions",
-    adoption: "Adoption", services: "Services", identity: "Animal identity",
+    adoption: "Adoption", installApp: "Install the app", services: "Services", identity: "Animal identity",
     professionals: "Professional area", profile: "Profile", contact: "Contact us", language: "Language",
     partial: "Navigation is translated. Other sections are in Italian.",
     mainNav: "Main navigation", navigation: "Navigation", openMenu: "Open menu",
@@ -33,7 +33,7 @@ export const localeCatalog: Readonly<Record<string, LocaleDefinition>> = {
   }},
   fr: { name: "Français", direction: "ltr", messages: {
     about: "Qui sommes-nous", lost: "Animaux perdus", found: "Trouvés / Aperçus", reunions: "Retrouvailles",
-    adoption: "Adoptions", services: "Services", identity: "Identité animale",
+    adoption: "Adoptions", installApp: "Installer l’application", services: "Services", identity: "Identité animale",
     professionals: "Espace professionnels", profile: "Profil", contact: "Contactez-nous", language: "Langue",
     partial: "La navigation est traduite. Les autres sections sont en italien.",
     mainNav: "Navigation principale", navigation: "Navigation", openMenu: "Ouvrir le menu",
@@ -43,7 +43,7 @@ export const localeCatalog: Readonly<Record<string, LocaleDefinition>> = {
   }},
   de: { name: "Deutsch", direction: "ltr", messages: {
     about: "Über uns", lost: "Vermisste Tiere", found: "Gefunden / Gesichtet", reunions: "Wiedervereint",
-    adoption: "Adoption", services: "Dienste", identity: "Tieridentität",
+    adoption: "Adoption", installApp: "App installieren", services: "Dienste", identity: "Tieridentität",
     professionals: "Fachbereich", profile: "Profil", contact: "Kontakt", language: "Sprache",
     partial: "Die Navigation ist übersetzt. Die übrigen Bereiche sind auf Italienisch.",
     mainNav: "Hauptnavigation", navigation: "Navigation", openMenu: "Menü öffnen",
@@ -53,7 +53,7 @@ export const localeCatalog: Readonly<Record<string, LocaleDefinition>> = {
   }},
   es: { name: "Español", direction: "ltr", messages: {
     about: "Quiénes somos", lost: "Animales perdidos", found: "Encontrados / Avistados", reunions: "Reencuentros",
-    adoption: "Adopciones", services: "Servicios", identity: "Identidad animal",
+    adoption: "Adopciones", installApp: "Instalar la aplicación", services: "Servicios", identity: "Identidad animal",
     professionals: "Área profesional", profile: "Perfil", contact: "Contacto", language: "Idioma",
     partial: "La navegación está traducida. Las demás secciones están en italiano.",
     mainNav: "Navegación principal", navigation: "Navegación", openMenu: "Abrir menú",

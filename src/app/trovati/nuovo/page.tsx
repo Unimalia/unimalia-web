@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Turnstile } from "@marsidev/react-turnstile";
+import { SecurityChallenge } from "@/_components/ui/security-challenge";
+import { TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 import LocationPicker from "../../_components/LocationPicker";
 
 type ReportType = "found" | "sighted";
@@ -50,8 +52,12 @@ export default function NuovoTrovatoPage() {
   const [contactMode, setContactMode] = useState<ContactMode>("protected");
   const [consent, setConsent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [photoChallengeToken, setPhotoChallengeToken] = useState<string | null>(null);
+  const [photoChallengeAttempt, setPhotoChallengeAttempt] = useState(0);
 
   const [photo, setPhoto] = useState<File | null>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<{ file: File; url: string } | null>(null);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -62,6 +68,7 @@ export default function NuovoTrovatoPage() {
 
   function onPhotoChange(file: File | null) {
     setPhoto(file);
+    setUploadedPhoto(null);
     setResultMsg(null);
 
     if (!file) {
@@ -75,12 +82,16 @@ export default function NuovoTrovatoPage() {
 
   async function uploadPhoto(): Promise<string | null> {
     if (!photo) return null;
+    if (uploadedPhoto?.file === photo) return uploadedPhoto.url;
+    if (!photoChallengeToken) throw new Error("Completa il controllo di sicurezza della foto.");
 
     setUploadingPhoto(true);
 
     try {
       const formData = new FormData();
       formData.append("file", photo);
+      formData.append("turnstileToken", photoChallengeToken);
+      setPhotoChallengeToken(null);
 
       const uploadRes = await fetch("/api/reports/upload-photo", {
         method: "POST",
@@ -97,6 +108,7 @@ export default function NuovoTrovatoPage() {
         throw new Error("Foto caricata ma URL non disponibile.");
       }
 
+      setUploadedPhoto({ file: photo, url: uploadData.publicUrl });
       return uploadData.publicUrl as string;
     } finally {
       setUploadingPhoto(false);
@@ -132,6 +144,10 @@ export default function NuovoTrovatoPage() {
       return;
     }
 
+    if (photo && uploadedPhoto?.file !== photo && !photoChallengeToken) {
+      setResultMsg("Completa il controllo di sicurezza della foto.");
+      return;
+    }
     if (!turnstileToken) {
       setResultMsg("Completa il controllo di sicurezza prima di pubblicare.");
       return;
@@ -192,12 +208,17 @@ export default function NuovoTrovatoPage() {
       setConsent(false);
       setCoords({ lat: null, lng: null });
       setPhoto(null);
+      setUploadedPhoto(null);
       setPhotoPreview(null);
       setTurnstileToken(null);
     } catch (error: unknown) {
       setResultMsg(getErrorMessage(error));
     } finally {
       setLoading(false);
+      setTurnstileToken(null);
+      setVerificationAttempt((attempt) => attempt + 1);
+      setPhotoChallengeToken(null);
+      setPhotoChallengeAttempt((attempt) => attempt + 1);
     }
   }
 
@@ -446,6 +467,7 @@ export default function NuovoTrovatoPage() {
 
               <div className="rounded-[24px] border border-[#e3e9f0] bg-white p-5 shadow-sm">
                 <p className="text-sm font-semibold text-[#30486f]">Controllo sicurezza</p>
+                {photo && uploadedPhoto?.file !== photo ? <SecurityChallenge action={TURNSTILE_ACTIONS.photo} attempt={photoChallengeAttempt} onToken={setPhotoChallengeToken} label="Verifica caricamento foto" /> : null}
 
                 {!turnstileSiteKey ? (
                   <p className="mt-3 text-sm text-red-700">
@@ -455,7 +477,9 @@ export default function NuovoTrovatoPage() {
                   <>
                     <div className="mt-4">
                       <Turnstile
+                        key={verificationAttempt}
                         siteKey={turnstileSiteKey}
+                        options={{ action: TURNSTILE_ACTIONS.report }}
                         onSuccess={(token) => setTurnstileToken(token)}
                         onExpire={() => setTurnstileToken(null)}
                         onError={() => setTurnstileToken(null)}

@@ -7,7 +7,9 @@ const ts=require('typescript');
 const {NextRequest}=require('next/server');
 const {outputText}=ts.transpileModule(readFileSync(new URL('../middleware.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
 const mod={exports:{}};
-new Function('require','module','exports',outputText)(require,mod,mod.exports);
+const boundary={exports:{}};
+new Function('module','exports',ts.transpileModule(readFileSync(new URL('../src/lib/security/request-boundary.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(boundary,boundary.exports);
+new Function('require','module','exports',outputText)(name=>name==='./src/lib/security/request-boundary'?boundary.exports:require(name),mod,mod.exports);
 const {middleware}=mod.exports;
 function check(req) {
  const response=middleware(req), h=response.headers;

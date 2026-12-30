@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Script from "next/script";
 import "./globals.css";
 import AppShell from "../_components/AppShell";
-import { isNonPublicDeployment } from "@/lib/seo/deployment";
+import InstallAppProvider from "../_components/InstallAppProvider";
 import { LanguageProvider } from "@/_components/i18n/LanguageProvider";
 
-const GA_MEASUREMENT_ID = "G-YE91HM8ZLW";
 const SITE_URL = "https://unimalia.it";
 
 export const metadata: Metadata = {
@@ -66,8 +64,6 @@ export default async function RootLayout({
 }) {
   const headersList = await headers();
   const nonce = headersList.get("x-nonce") ?? undefined;
-  const host = (headersList.get("host") ?? "").toLowerCase().split(":")[0];
-  const analyticsEnabled = !isNonPublicDeployment() && host !== "staging.unimalia.it";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -101,24 +97,10 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
 
-        {analyticsEnabled && <>
-        <Script
-          nonce={nonce}
-          src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-          strategy="afterInteractive"
-        />
-
-        <Script id="google-analytics" nonce={nonce} strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}');
-          `}
-        </Script>
-        </>}
-
-        <LanguageProvider><AppShell>{children}</AppShell></LanguageProvider>
+        {/* Analytics is intentionally suspended: the single root layout also
+            renders private clinical and bearer-link URLs. Re-enable only with
+            explicit public-route allowlisting and consent-safe instrumentation. */}
+        <LanguageProvider><InstallAppProvider><AppShell>{children}</AppShell></InstallAppProvider></LanguageProvider>
       </body>
     </html>
   );

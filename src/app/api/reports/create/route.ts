@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { resend, EMAIL_FROM_NO_REPLY, getBaseUrl } from "@/lib/email/resend";
 import { reportPublishedEmail, verificationEmail } from "@/lib/email/templates";
+import { verifyChallenge, TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 import { getBearerToken } from "@/lib/server/bearer";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
@@ -59,35 +60,6 @@ function sanitizePhotoUrls(value: unknown) {
     .slice(0, MAX_PHOTO_URLS);
 }
 
-async function verifyTurnstileToken(token: string, ip?: string) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-
-  if (!secret) {
-    return { ok: false };
-  }
-
-  const formData = new FormData();
-  formData.append("secret", secret);
-  formData.append("response", token);
-  if (ip && ip !== "unknown") formData.append("remoteip", ip);
-
-  const res = await fetch(
-    "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-    {
-      method: "POST",
-      body: formData,
-    }
-  );
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok || !data?.success) {
-    return { ok: false };
-  }
-
-  return { ok: true };
-}
-
 async function withTimeout<T>(
   promise: Promise<T>,
   ms: number,
@@ -112,8 +84,6 @@ async function withTimeout<T>(
 
 export async function POST(req: Request) {
   try {
-    const admin = supabaseAdmin();
-
     const ip =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
@@ -130,12 +100,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Bad request" }, { status: 400 });
     }
 
-    const turnstile = await verifyTurnstileToken(turnstileToken, ip);
-
-    if (!turnstile.ok) {
+    if (!await verifyChallenge(turnstileToken, TURNSTILE_ACTIONS.report, req.url, process.env.TURNSTILE_SECRET_KEY)) {
       return NextResponse.json({ error: "Bad request" }, { status: 400 });
     }
 
+    const admin = supabaseAdmin();
     const accessToken = getBearerToken(req);
 
     let authenticatedUserId: string | null = null;
@@ -205,7 +174,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Bad request" }, { status: 400 });
     }
 
-    if (!isValidEmail(contact_email)) {
+    if (contact_email.length > 254 || !isValidEmail(contact_email) ||
+        [species, province, region, animal_name ?? ""].some(value => value.length > 120) ||
+        location_text.length > 500 || (description?.length ?? 0) > 4000 ||
+        (contact_phone?.length ?? 0) > 50 || event_date.length > 40) {
       return NextResponse.json({ error: "Bad request" }, { status: 400 });
     }
 

@@ -15,6 +15,7 @@ const nav: NavItem[] = [
   { href: "/trovati", label: "found" },
   { href: "/lieti-fine", label: "reunions" },
   { href: "/adotta", label: "adoption" },
+  { href: "/app", label: "installApp" },
   { href: "/servizi", label: "services" },
   { href: "/identita", label: "identity" },
 ];

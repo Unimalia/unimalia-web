@@ -1,28 +1,15 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { resend, EMAIL_FROM_MESSAGES, getBaseUrl } from "@/lib/email/resend";
+import { findProtectedConversation, isConversationToken } from "@/lib/security/protected-conversation";
+import { verifyChallenge, TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
 import { protectedConversationEmail } from "@/lib/email/templates";
 
 type ConversationReplyBody = {
   token?: string;
   message?: string;
   website?: string;
-};
-
-type ReportSummaryRow = {
-  id: string;
-  title: string | null;
-  status: string | null;
-};
-
-type ConversationRow = {
-  id: string;
-  report_id: string;
-  owner_email: string;
-  requester_email: string;
-  owner_token: string;
-  requester_token: string;
-  reports: ReportSummaryRow | ReportSummaryRow[] | null;
+  turnstileToken?: string;
 };
 
 export async function POST(req: Request) {
@@ -37,34 +24,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invio non valido" }, { status: 400 });
     }
 
-    if (!token || !message) {
+    if (!isConversationToken(token) || !message) {
       return NextResponse.json({ error: "Dati mancanti." }, { status: 400 });
     }
 
-    if (message.length < 3) {
-      return NextResponse.json({ error: "Messaggio troppo corto." }, { status: 400 });
+    if (message.length < 3 || message.length > 4000) {
+      return NextResponse.json({ error: "Il messaggio deve contenere da 3 a 4000 caratteri." }, { status: 400 });
+    }
+
+    if (!await verifyChallenge(body.turnstileToken, TURNSTILE_ACTIONS.reply, req.url, process.env.TURNSTILE_SECRET_KEY)) {
+      return NextResponse.json({ error: "Completa nuovamente il controllo di sicurezza." }, { status: 403 });
     }
 
     const admin = supabaseAdmin();
+    const match = await findProtectedConversation(admin, token);
 
-    const { data: conversation, error } = await admin
-      .from("report_conversations")
-      .select(`
-        id,
-        report_id,
-        owner_email,
-        requester_email,
-        owner_token,
-        requester_token,
-        reports:report_id ( id, title, status )
-      `)
-      .or(`owner_token.eq.${token},requester_token.eq.${token}`)
-      .single<ConversationRow>();
-
-    if (error || !conversation) {
+    if (!match) {
       return NextResponse.json({ error: "Conversazione non valida." }, { status: 404 });
     }
 
+    const { row: conversation, role: senderRole } = match;
     const report = Array.isArray(conversation.reports)
       ? conversation.reports[0]
       : conversation.reports;
@@ -76,7 +55,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const senderRole = conversation.owner_token === token ? "owner" : "requester";
     const senderEmail =
       senderRole === "owner" ? conversation.owner_email : conversation.requester_email;
     const recipientEmail =
@@ -94,7 +72,7 @@ export async function POST(req: Request) {
       });
 
     if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      return NextResponse.json({ error: "Invio non riuscito." }, { status: 500 });
     }
 
     await admin
@@ -121,9 +99,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true });
-  } catch (e: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Errore server." },
+      { error: "Errore server." },
       { status: 500 }
     );
   }

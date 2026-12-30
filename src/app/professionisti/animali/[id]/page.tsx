@@ -556,10 +556,10 @@ export default function ProAnimalPage() {
             ) : null}
           </SectionCard>
 
-          <SectionCard title="Stato clinico rapido" subtitle="Sintesi immediata lato professionista.">
+          <SectionCard title={isVet ? "Stato clinico rapido" : "Storia animale"} subtitle={isVet ? "Sintesi immediata lato professionista." : "Attività e servizi non clinici."}>
             <div className="rounded-[1.25rem] border border-[#e3e9f0] bg-[#f8fbff] p-4">
               <div className="text-sm font-semibold text-[#30486f]">
-                Età: {rapidClinicalState.age} | Peso: {rapidClinicalState.weight}
+                Età: {rapidClinicalState.age}{isVet ? ` | Peso: ${rapidClinicalState.weight}` : ""}
               </div>
               <div className="mt-2 text-sm leading-7 text-[#5f708a]">
                 {isVet
@@ -568,7 +568,7 @@ export default function ProAnimalPage() {
               </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {isVet && <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               <div className="rounded-[1.15rem] border border-[#e3e9f0] bg-[#fbfdff] p-3">
                 <div className="text-xs text-[#6f7d91]">Gruppo sanguigno</div>
                 <div className="mt-1 font-semibold text-[#30486f]">
@@ -675,7 +675,7 @@ export default function ProAnimalPage() {
                   {isVet ? rapidClinicalState.vaccinationExpiry || "—" : "Riservato ai vet"}
                 </div>
               </div>
-            </div>
+            </div>}
 
             <div className="flex flex-wrap items-center gap-3">
               {isVet ? (
