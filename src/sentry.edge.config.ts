@@ -4,12 +4,15 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
-import { minimalErrorEvent } from "./lib/security/sentry-minimal";
+import { minimalDataCollection, minimalErrorEvent } from "./lib/security/sentry-minimal";
+
+import { isNonPublicDeployment } from "./lib/seo/deployment";
 
 Sentry.init({
+  enabled: !isNonPublicDeployment(),
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: 0,
-  sendDefaultPii: false,
+  dataCollection: minimalDataCollection,
   beforeSend: minimalErrorEvent,
   beforeBreadcrumb: () => null,
   environment: process.env.SENTRY_ENVIRONMENT,

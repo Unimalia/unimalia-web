@@ -1,4 +1,20 @@
-import type { ErrorEvent } from "@sentry/core";
+import type { DataCollection, ErrorEvent } from "@sentry/core";
+
+// Sentry 11 defaults to collecting rich data. Never rely on those defaults.
+export const minimalDataCollection: DataCollection = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+  frameContextLines: 0,
+};
 
 /**
  * Allowlist technical information; never send URL, request, identity, raw error

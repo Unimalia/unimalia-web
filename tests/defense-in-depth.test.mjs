@@ -10,7 +10,7 @@ async function load(path) {
 const { verifyChallenge, TURNSTILE_ACTIONS } = await load("src/lib/security/turnstile.ts");
 const { findProtectedConversation } = await load("src/lib/security/protected-conversation.ts");
 const { isSameOriginMutation, isSensitiveMutationPath } = await load("src/lib/security/request-boundary.ts");
-const { minimalErrorEvent } = await load("src/lib/security/sentry-minimal.ts");
+const { minimalDataCollection, minimalErrorEvent } = await load("src/lib/security/sentry-minimal.ts");
 const { isAdminUser } = await load("src/lib/adminAccess.ts");
 const url = "https://example.test/api/reports/message";
 const challenge = { success: true, action: TURNSTILE_ACTIONS.message, hostname: "example.test" };
@@ -70,5 +70,25 @@ test("all report write endpoints require their own server-side challenge",()=>{
   for (const [name,action] of [["create","report"],["message","message"],["conversation-reply","reply"],["upload-photo","photo"]]) {
     const source=readFileSync(new URL("../src/app/api/reports/"+name+"/route.ts",import.meta.url),"utf8");
     assert.ok(source.includes("verifyChallenge(")); assert.ok(source.includes("TURNSTILE_ACTIONS."+action));
+  }
+});
+
+test("Sentry 11 disables rich data collection explicitly in every runtime", () => {
+  assert.deepEqual(minimalDataCollection, {
+    userInfo: false, cookies: false, httpHeaders: false, httpBodies: [],
+    urlQueryParams: false, graphQL: { document: false, variables: false },
+    genAI: { inputs: false, outputs: false }, mcp: { inputs: false, outputs: false },
+    databaseQueryData: false, queues: false, stackFrameVariables: false, frameContextLines: 0,
+  });
+  for (const path of ["sentry.edge.config.ts","sentry.server.config.ts","src/instrumentation-client.ts","src/sentry.edge.config.ts","src/sentry.server.config.ts"]) {
+    const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
+    assert.match(source, /dataCollection: minimalDataCollection/);
+    assert.match(source, /beforeSend: minimalErrorEvent/);
+    assert.match(source, /beforeBreadcrumb: \(\) => null/);
+    assert.match(source, /tracesSampleRate: 0/);
+    assert.doesNotMatch(source, /sendDefaultPii\s*:/);
+    if (path !== "src/instrumentation-client.ts") {
+      assert.match(source, /enabled: !isNonPublicDeployment\(\)/);
+    }
   }
 });
