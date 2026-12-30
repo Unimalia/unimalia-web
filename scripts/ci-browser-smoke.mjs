@@ -60,3 +60,19 @@ test('association area shows disabled application flag and no message action',as
  const {page,open,guarded}=await isolated(t);await open('/adotta/associazioni');
  await expect(page.getByRole('heading',{name:'Area associazioni'})).toBeVisible();await expect(page.getByText('Le candidature online non sono ancora abilitate.')).toBeVisible();await expect(page.getByRole('button',{name:'Invia messaggio'})).toHaveCount(0);guarded();
 });
+test('document has strict CSP, fresh nonces and no production analytics scripts',async t=>{
+ const {page,open,guarded}=await isolated(t);
+ // open() also asserts noindex; capture the actual document response independently.
+ const first=page.waitForResponse(r=>r.url()===origin+'/chi-siamo'&&r.request().isNavigationRequest());
+ await open('/chi-siamo');const response=await first;
+ const policy=response.headers()['content-security-policy']??'';
+ for(const directive of ["default-src 'none'","script-src-attr 'none'","object-src 'none'","frame-ancestors 'none'","'strict-dynamic'"])assert.ok(policy.includes(directive),'Missing strict CSP directive');
+ const nonce=policy.match(/'nonce-([A-Za-z0-9+/_=-]+)'/)?.[1];assert.ok(nonce,'Missing CSP nonce');
+ const scripts=await page.locator('script').evaluateAll(elements=>elements.filter(e=>e.type!=='application/ld+json').map(e=>({nonce:e.nonce,src:e.getAttribute('src')??''})));
+ assert.ok(scripts.length>0,'Expected application scripts');
+ assert.ok(scripts.every(script=>script.nonce===nonce),'Application scripts must match generated CSP nonce');
+ assert.ok(!scripts.some(script=>/googletagmanager|google-analytics/.test(script.src)));
+ const second=await page.reload({waitUntil:'domcontentloaded'});
+ assert.notEqual(second?.headers()['content-security-policy'],policy,'CSP nonce must change after reload');
+ guarded();
+});

@@ -17,7 +17,17 @@ function generateNonce() {
   return btoa(binary);
 }
 
-function buildCsp(nonce: string) {
+// Exact local exception for the isolated Windows collaudo; never a wildcard.
+function isLocalCollaudo(req: NextRequest) {
+  return process.env.UNIMALIA_DEPLOYMENT_MODE === "staging" &&
+    !process.env.VERCEL && !process.env.VERCEL_ENV && !process.env.VERCEL_TARGET_ENV &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321" &&
+    process.env.SUPABASE_URL === "http://127.0.0.1:54321" &&
+    req.nextUrl.protocol === "http:" && req.nextUrl.hostname === "127.0.0.1" &&
+    ["3100", "3101"].includes(req.nextUrl.port);
+}
+
+function buildCsp(nonce: string, localCollaudo = false) {
   return cspValue(`
     default-src 'none';
     base-uri 'none';
@@ -53,7 +63,7 @@ function buildCsp(nonce: string) {
 
     img-src 'self' data: blob: https: https://*.googleusercontent.com https://*.gstatic.com https://www.google-analytics.com https://www.googletagmanager.com;
     font-src 'self' data: https:;
-    connect-src 'self'
+    connect-src 'self'${localCollaudo ? ' http://127.0.0.1:54321 ws://127.0.0.1:54321' : ''}
       https://*.supabase.co
       https://maps.googleapis.com
       https://*.googleapis.com
@@ -73,7 +83,7 @@ function buildCsp(nonce: string) {
     manifest-src 'self';
     worker-src 'self' blob:;
     media-src 'self' data: blob: https:;
-    upgrade-insecure-requests;
+    ${localCollaudo ? "" : "upgrade-insecure-requests;"}
   `);
 }
 
@@ -101,10 +111,11 @@ export function middleware(req: NextRequest) {
   }
 
   const nonce = generateNonce();
-  const csp = buildCsp(nonce);
+  const csp = buildCsp(nonce, isLocalCollaudo(req));
 
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
 
   const response = NextResponse.next({
     request: {
