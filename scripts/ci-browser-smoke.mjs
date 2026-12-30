@@ -1,0 +1,62 @@
+// Anonymous, disposable UI verification only. No auth, no staging bypass, no real data.
+import {test,before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium,expect} from '@playwright/test';
+const origin='http://127.0.0.1:3199';
+const deadDb='http://127.0.0.1:1';
+if(process.env.UNIMALIA_DEPLOYMENT_MODE!=='staging'||process.env.NEXT_PUBLIC_SUPABASE_URL!==deadDb||process.env.SUPABASE_URL!==deadDb)throw new Error('BLOCKED: isolated browser build required');
+for(const key of ['SUPABASE_SERVICE_ROLE_KEY','RESEND_API_KEY','STRIPE_SECRET_KEY','STRIPE_WEBHOOK_SECRET','NEXT_PUBLIC_SENTRY_DSN','SENTRY_DSN'])if(process.env[key])throw new Error('BLOCKED: privileged integration is configured');
+let browser;
+before(async()=>{browser=await chromium.launch({headless:true})});
+after(async()=>{await browser?.close()});
+async function isolated(t,mobile=false){
+ const context=await browser.newContext({viewport:mobile?{width:390,height:844}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
+ t.after(()=>context.close());
+ let analytics=0,mutations=0;
+ await context.route('**/*',async route=>{
+  const req=route.request(),u=new URL(req.url());
+  if(/(^|\.)(googletagmanager\.com|google-analytics\.com)$/.test(u.hostname))analytics++;
+  if(!['GET','HEAD'].includes(req.method())){mutations++;await route.abort();return;}
+  if(u.origin!==origin){await route.abort();return;}
+  await route.continue();
+ });
+ const page=await context.newPage();page.setDefaultTimeout(10000);
+ const errors=[];page.on('pageerror',()=>errors.push('uncaught-page-error'));
+ async function open(path){const r=await page.goto(origin+path,{waitUntil:'domcontentloaded'});assert.equal(r?.status(),200);assert.match(r.headers()['x-robots-tag']??'',/noindex/i)}
+ function guarded(){assert.equal(analytics,0,'No production analytics request in staging');assert.equal(mutations,0,'No browser mutation attempted');assert.deepEqual(errors,[],'No uncaught page error');}
+ return {page,context,open,guarded};
+}
+test('desktop language selector changes navigation and persists, document remains Italian',async t=>{
+ const {page,open,guarded}=await isolated(t);await open('/chi-siamo');
+ const select=page.locator('footer').getByRole('combobox');await expect(select).toHaveValue('it');
+ await select.selectOption('en');
+ await expect(page.getByRole('navigation').getByRole('link',{name:'Lost pets',exact:true})).toBeVisible();
+ await expect(page.locator('footer').getByText('Navigation is translated. Other sections are in Italian.')).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});await expect(select).toHaveValue('en');await expect(page.locator('html')).toHaveAttribute('lang','it');guarded();
+});
+test('mobile navigation opens, changes language and closes with Escape',async t=>{
+ const {page,open,guarded}=await isolated(t,true);await open('/chi-siamo');
+ await page.getByRole('button',{name:'Apri menu',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Chiudi menu',exact:true})).toHaveCount(2);
+ const drawer=page.locator('body > div.fixed');await drawer.getByRole('combobox').selectOption('en');
+ await expect(drawer.getByRole('link',{name:'Lost pets',exact:true})).toBeVisible();await page.keyboard.press('Escape');
+ await expect(drawer).toHaveCount(0);await expect(page.getByRole('button',{name:'Open menu',exact:true})).toBeVisible();guarded();
+});
+test('adopter space mobile checklist works and disabled applications cannot be sent',async t=>{
+ const {page,open,guarded}=await isolated(t,true);await open('/adotta/percorso');
+ await expect(page.getByRole('heading',{name:'Il mio percorso di adozione'})).toBeVisible();
+ await expect(page.getByText('Le candidature online non sono ancora abilitate.')).toBeVisible();
+ const first=page.getByRole('checkbox').first();await first.check();await expect(first).toBeChecked();await first.uncheck();await expect(first).not.toBeChecked();
+ await expect(page.getByRole('button',{name:'Invia messaggio'})).toHaveCount(0);
+ const widths=await page.evaluate(()=>({document:document.documentElement.scrollWidth,viewport:window.innerWidth}));assert.ok(widths.document<=widths.viewport+2,'Mobile page should not scroll horizontally');guarded();
+});
+test('synthetic local favourite can be removed and stays removed after refresh',async t=>{
+ const {page,context,open,guarded}=await isolated(t,true);await context.addInitScript(()=>{const key='unimalia:adoption-saved:v1';if(localStorage.getItem(key)===null)localStorage.setItem(key,JSON.stringify([{id:'synthetic-favourite',name:'Synthetic Favourite'},{id:'invalid/id',name:'Invalid Favourite'}]))});await open('/adotta/percorso');
+ await expect(page.getByText('Synthetic Favourite',{exact:true})).toBeVisible();await expect(page.getByText('Invalid Favourite',{exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Rimuovi',exact:true}).click();await expect(page.getByText('Non hai ancora salvato animali.')).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByText('Non hai ancora salvato animali.')).toBeVisible();guarded();
+});
+test('association area shows disabled application flag and no message action',async t=>{
+ const {page,open,guarded}=await isolated(t);await open('/adotta/associazioni');
+ await expect(page.getByRole('heading',{name:'Area associazioni'})).toBeVisible();await expect(page.getByText('Le candidature online non sono ancora abilitate.')).toBeVisible();await expect(page.getByRole('button',{name:'Invia messaggio'})).toHaveCount(0);guarded();
+});

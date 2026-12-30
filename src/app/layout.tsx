@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Script from "next/script";
 import "./globals.css";
 import AppShell from "../_components/AppShell";
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
 import { LanguageProvider } from "@/_components/i18n/LanguageProvider";
 
 const GA_MEASUREMENT_ID = "G-YE91HM8ZLW";
@@ -65,6 +66,8 @@ export default async function RootLayout({
 }) {
   const headersList = await headers();
   const nonce = headersList.get("x-nonce") ?? undefined;
+  const host = (headersList.get("host") ?? "").toLowerCase().split(":")[0];
+  const analyticsEnabled = !isNonPublicDeployment() && host !== "staging.unimalia.it";
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -98,6 +101,7 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
 
+        {analyticsEnabled && <>
         <Script
           nonce={nonce}
           src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
@@ -112,6 +116,7 @@ export default async function RootLayout({
             gtag('config', '${GA_MEASUREMENT_ID}');
           `}
         </Script>
+        </>}
 
         <LanguageProvider><AppShell>{children}</AppShell></LanguageProvider>
       </body>
