@@ -1,5 +1,7 @@
 // The authenticated/mutating suite is not a production health check.
 const PRODUCTION_SUPABASE = "pypyiowibataqzrpzrzo.supabase.co";
+// Dedicated project provisioned for synthetic online collaudo; never infer isolation from a different project ref.
+const STAGING_SUPABASE_ORIGIN = "https://ltlyshfgeeodbuhcgaba.supabase.co";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 function origin(value: string | undefined, name: string) {
@@ -33,11 +35,14 @@ export function isolatedE2ETarget(env: Record<string, string | undefined>) {
       expected.hostname === "unimalia.it") {
     throw new Error("E2E blocked: production or unverified Supabase target");
   }
-  if (!LOOPBACK.has(expected.hostname) && !/^[a-z0-9]+\.supabase\.co$/.test(expected.hostname)) {
-    throw new Error("E2E requires a dedicated Supabase project or local Supabase");
+  if (local && !LOOPBACK.has(expected.hostname)) {
+    throw new Error("Local E2E requires local Supabase; cloud projects are not allowed");
   }
   if (!local && LOOPBACK.has(expected.hostname)) {
     throw new Error("Remote staging cannot use the runner's local Supabase");
+  }
+  if (!local && expected.origin !== STAGING_SUPABASE_ORIGIN) {
+    throw new Error("Remote E2E requires the verified dedicated staging Supabase project");
   }
   for (const key of ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_URL"] as const) {
     if (origin(env[key], key).origin !== expected.origin) {

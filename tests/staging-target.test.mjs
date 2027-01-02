@@ -18,9 +18,9 @@ const local = {
 const stage = {
   ...local,
   E2E_BASE_URL: "https://staging.unimalia.it",
-  E2E_STAGING_SUPABASE_URL: "https://syntheticproject.supabase.co",
-  NEXT_PUBLIC_SUPABASE_URL: "https://syntheticproject.supabase.co",
-  SUPABASE_URL: "https://syntheticproject.supabase.co",
+  E2E_STAGING_SUPABASE_URL: "https://ltlyshfgeeodbuhcgaba.supabase.co",
+  NEXT_PUBLIC_SUPABASE_URL: "https://ltlyshfgeeodbuhcgaba.supabase.co",
+  SUPABASE_URL: "https://ltlyshfgeeodbuhcgaba.supabase.co",
 };
 
 test("E2E defaults fail closed without explicit staging confirmation", () => {
@@ -62,5 +62,16 @@ test("local E2E blocks outbound integration configuration before starting the se
   const target = isolatedE2ETarget(env);
   for(const key of ["RESEND_API_KEY","STRIPE_SECRET_KEY","CLOUDFLARE_R2_ACCESS_KEY_ID","AWS_ACCESS_KEY_ID","IMAGING_AWS_ACCESS_KEY_ID","SENTRY_AUTH_TOKEN","NEXT_PUBLIC_SENTRY_DSN"]) {
     assert.throws(() => isolatedLocalServerCommand(target, {...env,[key]:"synthetic-not-a-secret"}), /External integration configured/);
+  }
+});
+
+test("remote E2E rejects every unverified Supabase project or origin", () => {
+  for (const url of ["https://syntheticproject.supabase.co", "https://ltlyshfgeeodbuhcgaba.supabase.co:444", "https://ltlyshfgeeodbuhcgaba.supabase.co.example.test"]) {
+    assert.throws(() => isolatedE2ETarget({...stage, E2E_STAGING_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_URL: url}), /verified dedicated staging/);
+  }
+});
+test("local E2E cannot accidentally use the cloud staging database", () => {
+  for (const url of [stage.E2E_STAGING_SUPABASE_URL, "https://syntheticproject.supabase.co"]) {
+    assert.throws(() => isolatedE2ETarget({...local, E2E_STAGING_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_URL: url}), /local Supabase/);
   }
 });
