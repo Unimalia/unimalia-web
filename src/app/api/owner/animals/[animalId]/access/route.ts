@@ -115,7 +115,7 @@ export async function GET(_req: Request, ctx: RouteContext) {
 
     const requestsQ = admin
       .from("animal_access_requests")
-      .select("id, created_at, animal_id, owner_id, organization_id, status, requested_scope, expires_at")
+      .select("id, created_at, animal_id, owner_id, organization_id:org_id, status, requested_scope, expires_at")
       .eq("animal_id", animalId)
       .order("created_at", { ascending: false });
 

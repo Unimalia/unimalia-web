@@ -188,7 +188,7 @@ export async function GET(req: Request) {
 
     let q = admin
       .from("animal_access_requests")
-      .select("id, created_at, animal_id, owner_id, organization_id, status, requested_scope")
+      .select("id, created_at, animal_id, owner_id, organization_id:org_id, status, requested_scope")
       .eq("owner_id", user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -296,7 +296,7 @@ export async function POST(req: Request) {
 
     const { data: reqRow, error: reqErr } = await admin
       .from("animal_access_requests")
-      .select("id, animal_id, owner_id, organization_id, status, requested_scope")
+      .select("id, animal_id, owner_id, organization_id:org_id, status, requested_scope")
       .eq("id", id)
       .maybeSingle();
 
