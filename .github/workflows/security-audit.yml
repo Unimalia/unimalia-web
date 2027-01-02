@@ -13,25 +13,45 @@ concurrency:
   cancel-in-progress: true
 jobs:
   audit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Selected credential patterns (no secret values logged)
         run: python3 scripts/check-secrets.py
-      - name: Dependency audit (all dependencies; fail on high and critical)
-        run: npm audit --audit-level=high
+      - name: Dependency audit (all dependencies; fail on moderate or higher)
+        run: npm audit --audit-level=moderate
       - name: Install dependencies for code checks
-        if: always() && !cancelled() && github.event_name != 'schedule'
+        if: always() && !cancelled()
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Type check
-        if: always() && !cancelled() && github.event_name != 'schedule'
+        if: always() && !cancelled()
         run: npx --no-install tsc --noEmit
-      - name: Authorization and imaging regression tests
-        if: always() && !cancelled() && github.event_name != 'schedule'
+      - name: Security, authorization and imaging regression tests
+        if: always() && !cancelled()
         run: node --test tests/*.test.mjs
       - name: Public audit logic regression tests
-        if: always() && !cancelled() && github.event_name != 'schedule'
+        if: always() && !cancelled()
         run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Install Chromium for isolated anonymous UI
+        if: github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Integrated candidate - build and local denial smoke
+        if: github.event_name == 'pull_request' && github.head_ref == 'pilot/beta-integration-20261230'
+        env:
+          UNIMALIA_DEPLOYMENT_MODE: staging
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:1
+          SUPABASE_URL: http://127.0.0.1:1
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder-not-a-credential
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          # Only construction of public client is exercised, no DB exists at this URL.
+          # Never provide privileged, payment, mail, object storage or monitoring credentials.
+          npm run build
+          npm run start -- --hostname 127.0.0.1 --port 3199 > /tmp/unimalia-ci-start.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          python3 scripts/ci-isolated-smoke.py
+          node --test scripts/ci-browser-smoke.mjs

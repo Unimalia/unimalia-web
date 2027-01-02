@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { notifyOwnerDevice } from "./web-push";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 type CreateClinicalEventNotificationInput = {
@@ -49,4 +51,6 @@ export async function createClinicalEventOwnerNotification(
   if (error) {
     throw new Error(`Errore creazione notifica proprietario: ${error.message}`);
   }
+  // Notification delivery is best-effort, never alters the clinical event result.
+  try { after(async () => { try { await notifyOwnerDevice(input.ownerId); } catch { /* no sensitive data in logs */ } }); } catch { /* no request lifecycle, retain in-app notification */ }
 }

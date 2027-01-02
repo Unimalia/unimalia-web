@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { historyGrantAllows } from "@/lib/professionisti/historyAccess";
 import { getProfessionalOrgId } from "@/lib/professionisti/org";
 
 export type ManagedAnimalRow = {
@@ -23,6 +24,7 @@ type GrantRow = {
   animal_id: string | null;
   grantee_id: string | null;
   status: string | null;
+  valid_from: string | null;
   valid_to: string | null;
   revoked_at: string | null;
   scope_read: boolean | null;
@@ -97,7 +99,7 @@ function buildOwnerName(profile: OwnerProfileRow | null | undefined): string | n
   return combined || null;
 }
 
-export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRow[]> {
+export async function getManagedAnimals(userId: string, allowClinicalHistory = false): Promise<ManagedAnimalRow[]> {
   const admin = supabaseAdmin();
   const { organizationId, organizationRefs, auditRefs } = await getProfessionalContext(userId);
 
@@ -105,11 +107,11 @@ export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRo
     return [];
   }
 
-  const nowIso = new Date().toISOString();
+  const now = Date.now();
 
   const { data: grants, error: grantsError } = await admin
     .from("animal_access_grants")
-    .select("animal_id, grantee_id, status, valid_to, revoked_at, scope_read, scope_write")
+    .select("animal_id, grantee_id, status, valid_from, valid_to, revoked_at, scope_read, scope_write")
     .eq("grantee_type", "organization")
     .in("grantee_id", organizationRefs)
     .is("revoked_at", null);
@@ -123,12 +125,7 @@ export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRo
   const grantedAnimalIds = Array.from(
     new Set(
       grantRows
-        .filter((g) => {
-          if (g.status !== "active") return false;
-          if (!g.scope_read && !g.scope_write) return false;
-          if (!g.valid_to) return true;
-          return String(g.valid_to) > nowIso;
-        })
+        .filter((g) => historyGrantAllows(g, "read", now))
         .map((g) => g.animal_id)
         .filter((animalId): animalId is string => typeof animalId === "string" && animalId.length > 0)
     )
@@ -138,6 +135,8 @@ export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRo
 
   const createdOrOriginatedIds = new Set<string>();
 
+  let ownHistoryAnimalIds: string[] = [];
+  if (allowClinicalHistory) {
   const createdOrOriginatedFilter = organizationRefs
     .map(
       (ref) =>
@@ -170,7 +169,7 @@ export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRo
 
   const auditRows = (ownAuditResult.data ?? []) as AuditRow[];
 
-  const ownHistoryAnimalIds = Array.from(
+  ownHistoryAnimalIds = Array.from(
     new Set(
       auditRows
         .filter((row) => {
@@ -184,6 +183,7 @@ export async function getManagedAnimals(userId: string): Promise<ManagedAnimalRo
     )
   );
 
+  }
   const ownHistoryAnimalIdSet = new Set<string>(ownHistoryAnimalIds);
 
   const animalIds = Array.from(

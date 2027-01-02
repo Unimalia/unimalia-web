@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { isNonPublicDeployment } from "./src/lib/seo/deployment";
 
@@ -18,6 +18,7 @@ const nextConfig: NextConfig = {
     ];
 
     const noindex = { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" };
+    const noReferrer = { key: "Referrer-Policy", value: "no-referrer" };
     const privateCache = { key: "Cache-Control", value: "private, no-store, max-age=0" };
     const permissions = (camera = false) => ({
       key: "Permissions-Policy",
@@ -26,10 +27,10 @@ const nextConfig: NextConfig = {
 
     return [
       { source: "/(.*)", headers: [...commonSecurityHeaders, { key: "X-Content-Type-Options", value: "nosniff" }, permissions()] },
-      ...["/e/:path*", "/a/:path*", "/emergency/:path*", "/azione/:path*", "/claim/:path*", "/verifica/:path*", "/messaggi-protetti/:path*", "/gestisci-annuncio/:path*", "/identita/:path*", "/animali/:path*", "/profilo/:path*", "/superadmin/:path*", "/billing/:path*", "/miei-annunci/:path*", "/i-miei-annunci/:path*"].map(source => ({
-        source, headers: [noindex, privateCache],
+      ...["/e/:path*", "/a/:path*", "/emergency/:path*", "/azione/:path*", "/claim/:path*", "/verifica/:path*", "/messaggi-protetti/:path*", "/gestisci-annuncio/:path*", "/identita/:path*", "/animali/:path*", "/profilo/:path*", "/superadmin/:path*", "/billing/:path*", "/miei-annunci/:path*", "/i-miei-annunci/:path*", "/imaging/:path*", "/api/:path*", "/auth/:path*"].map(source => ({
+        source, headers: [noindex, privateCache, noReferrer],
       })),
-      ...["/login", "/auth/:path*", "/smarrimenti/nuovo", "/trovati/nuovo", "/smarrimento", "/smarrimenti/miei", "/api/:path*", "/professionisti/:path*"].map(source => ({
+      ...["/login", "/smarrimenti/nuovo", "/trovati/nuovo", "/smarrimento", "/smarrimenti/miei", "/professionisti/:path*"].map(source => ({
         source, headers: [noindex],
       })),
       { source: "/professionisti/veterinario/:city", headers: [{ key: "X-Robots-Tag", value: "index, follow" }] },
@@ -49,6 +50,7 @@ export default withSentryConfig(nextConfig, {
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
   widenClientFileUpload: true,
+  telemetry: !isNonPublicDeployment(),
 
   webpack: {
     automaticVercelMonitors: true,

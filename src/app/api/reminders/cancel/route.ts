@@ -1,6 +1,7 @@
 // src/app/api/reminders/cancel/route.ts
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { reminderSession, ownsReminderAnimal } from "@/lib/server/requireReminderOwner";
+import { isUuid } from "@/lib/server/validators";
 
 type CancelReminderBody = {
   id?: string;
@@ -8,28 +9,44 @@ type CancelReminderBody = {
 
 export async function POST(req: Request) {
   try {
+    const session = await reminderSession();
+    if (!session) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     const body = (await req.json().catch(() => ({}))) as CancelReminderBody;
     const id = String(body?.id || "").trim();
 
-    if (!id) {
-      return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    if (!isUuid(id)) {
+      return NextResponse.json({ error: "ID non valido" }, { status: 400 });
     }
 
-    const admin = supabaseAdmin();
+    const db = session.supabase;
+    const { data: reminder, error: lookupError } = await db
+      .from("animal_reminders")
+      .select("animal_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (lookupError || !reminder || !await ownsReminderAnimal(session, reminder.animal_id)) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
+    }
 
-    const { error } = await admin
+    const { data: cancelled, error } = await db
       .from("animal_reminders")
       .update({ status: "cancelled" })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("animal_id", reminder.animal_id)
+      .select("id")
+      .maybeSingle();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: "Operazione promemoria non riuscita" }, { status: 400 });
     }
 
+    if (cancelled?.id !== id) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
+    }
     return NextResponse.json({ ok: true }, { status: 200 });
-  } catch (e: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Server error" },
+      { error: "Errore server" },
       { status: 500 }
     );
   }

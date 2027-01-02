@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { Resend } from "resend";
+import { resend } from "@/lib/email/resend";
 import { createClient, supabaseAdmin } from "@/lib/supabase/server";
 import { getProfessionalOrgId } from "@/lib/professionisti/org";
+import { hasTrustedProfessionalRole, hasTrustedVetRole } from "@/lib/authRoles";
+import { historyGrantAllows, type HistoryGrant } from "@/lib/professionisti/historyAccess";
 import { isUuid } from "@/lib/server/validators";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 type AnimalPayload = {
   name?: string;
@@ -20,11 +20,6 @@ type AnimalPayload = {
   photo_url?: string | null;
   pending_owner_email?: string | null;
   pending_owner_phone?: string | null;
-};
-
-type ProfessionalProfileRow = {
-  user_id: string;
-  organization_id: string | null;
 };
 
 type ProfessionalRow = {
@@ -200,6 +195,7 @@ async function ensureOrganizationGrant(params: {
   animalId: string;
   organizationId: string;
   grantedByUserId: string;
+  canUpload: boolean;
 }) {
   const admin = supabaseAdmin();
 
@@ -220,31 +216,8 @@ async function ensureOrganizationGrant(params: {
   }
 
   if (existingGrant.data?.id) {
-    const needsReactivate =
-      existingGrant.data.status !== "active" || !!existingGrant.data.revoked_at;
-
-    if (!needsReactivate) {
-      return;
-    }
-
-    const reactivateResult = await admin
-      .from("animal_access_grants")
-      .update({
-        granted_by_user_id: params.grantedByUserId,
-        status: "active",
-        revoked_at: null,
-        valid_to: null,
-        scope_read: true,
-        scope_write: true,
-        scope_upload: true,
-      })
-      .eq("id", existingGrant.data.id);
-
-    if (reactivateResult.error) {
-      throw reactivateResult.error;
-    }
-
-    return;
+    // This helper is reserved for newly created animals, not restoration of revoked permissions.
+    throw new Error("Impossibile creare un nuovo grant: grant già presente");
   }
 
   const insertResult = await admin
@@ -259,7 +232,7 @@ async function ensureOrganizationGrant(params: {
       revoked_at: null,
       scope_read: true,
       scope_write: true,
-      scope_upload: true,
+      scope_upload: params.canUpload,
     });
 
   if (insertResult.error) {
@@ -268,50 +241,19 @@ async function ensureOrganizationGrant(params: {
 }
 
 async function getProfessionalRefs(userId: string) {
-  const admin = supabaseAdmin();
-  const refs = new Set<string>();
-  refs.add(userId);
+  const organizationId = await getProfessionalOrgId(userId);
+  return organizationId ? [organizationId] : [];
+}
 
-  try {
-    const organizationId = await getProfessionalOrgId(userId);
-    if (organizationId) {
-      refs.add(organizationId);
-    }
-  } catch {
-    // fallback silenzioso
-  }
-
-  const profileResult = await admin
-    .from("professional_profiles")
-    .select("user_id, organization_id")
-    .eq("user_id", userId)
-    .maybeSingle<ProfessionalProfileRow>();
-
-  if (profileResult.error) {
-    throw profileResult.error;
-  }
-
-  if (profileResult.data?.organization_id) {
-    refs.add(profileResult.data.organization_id);
-  }
-
-  const professionalResult = await admin
-    .from("professionals")
-    .select("id, owner_id")
-    .eq("owner_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle<ProfessionalRow>();
-
-  if (professionalResult.error) {
-    throw professionalResult.error;
-  }
-
-  if (professionalResult.data?.id) {
-    refs.add(professionalResult.data.id);
-  }
-
-  return Array.from(refs).filter(Boolean);
+async function canReadAndWriteExistingAnimal(animalId: string, organizationId: string) {
+  const result = await supabaseAdmin().from("animal_access_grants")
+    .select("status,valid_from,valid_to,revoked_at,scope_read,scope_write")
+    .eq("animal_id", animalId).eq("grantee_type", "organization")
+    .eq("grantee_id", organizationId).is("revoked_at", null).returns<HistoryGrant[]>();
+  if (result.error) throw result.error;
+  const now = Date.now();
+  return (result.data ?? []).some(grant => historyGrantAllows(grant, "read", now)) &&
+         (result.data ?? []).some(grant => historyGrantAllows(grant, "write", now));
 }
 
 async function getClinicName(userId: string, organizationId: string | null) {
@@ -624,6 +566,13 @@ async function resolveAnimalByRef(animalRef: string) {
   return byCode;
 }
 
+// Keep clinical attributes and unrelated database columns out of non-clinical responses.
+function nonClinicalIdentity(animal: AnimalRow) {
+  const keys = ["id","name","species","breed","color","size","sex","sterilized","birth_date","birth_date_is_estimated","chip_number","microchip_verified","microchip_verified_at","microchip_verified_by_label","photo_url","owner_id","owner_claim_status","pending_owner_email","pending_owner_phone","pending_owner_invited_at","unimalia_code","status","created_at","created_by_role","created_by_organization_id","origin_organization_id","updated_at"] as const;
+  const record = animal as unknown as Record<string, unknown>;
+  return Object.fromEntries(keys.map(key => [key, record[key]]));
+}
+
 async function getOwnerDetails(ownerId?: string | null) {
   if (!ownerId) {
     return {
@@ -771,7 +720,7 @@ async function hasProfessionalAuditHistory(params: {
     .returns<AnimalAuditRow[]>();
 
   if (organizationAuditResult.error) {
-    throw ownAuditResult.error;
+    throw organizationAuditResult.error;
   }
 
   return (organizationAuditResult.count ?? 0) > 0;
@@ -789,6 +738,9 @@ export async function GET(req: NextRequest) {
 
     if (authError || !user) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
+    }
+    if (!hasTrustedProfessionalRole(user)) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
     }
 
     const refs = await getProfessionalRefs(user.id);
@@ -844,23 +796,7 @@ export async function GET(req: NextRequest) {
 
     const now = Date.now();
 
-    const activeGrant =
-      (grantResult.data ?? []).find((g) => {
-        if (g.status !== "active") return false;
-        if (!g.scope_read && !g.scope_write) return false;
-
-        if (g.valid_from) {
-          const validFromMs = new Date(g.valid_from).getTime();
-          if (!Number.isNaN(validFromMs) && validFromMs > now) return false;
-        }
-
-        if (!g.valid_to) return true;
-
-        const validToMs = new Date(g.valid_to).getTime();
-        if (Number.isNaN(validToMs)) return false;
-
-        return validToMs > now;
-      }) ?? null;
+    const activeGrant = (grantResult.data ?? []).find(g => historyGrantAllows(g, "read", now)) ?? null;
 
     const hasGrant = Boolean(activeGrant);
 
@@ -871,7 +807,7 @@ export async function GET(req: NextRequest) {
     let hasOwnHistory = false;
 
     try {
-      hasOwnHistory = await hasProfessionalAuditHistory({
+      hasOwnHistory = hasTrustedVetRole(user) && await hasProfessionalAuditHistory({
         animalId: String(animal.id),
         userId: user.id,
         refs,
@@ -888,7 +824,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const canAccess = hasGrant || isClinicOrigin || hasOwnHistory;
+    const canAccess = hasGrant || (hasTrustedVetRole(user) && (isClinicOrigin || hasOwnHistory));
 
     if (!canAccess) {
       return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
@@ -906,7 +842,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       animal: {
-        ...animal,
+        ...(hasTrustedVetRole(user) ? animal : nonClinicalIdentity(animal)),
         owner_name: ownerDetails.owner_name,
         owner_first_name: ownerDetails.owner_first_name,
         owner_last_name: ownerDetails.owner_last_name,
@@ -937,6 +873,9 @@ export async function POST(req: NextRequest) {
 
     if (authError || !user) {
       return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
+    }
+    if (!hasTrustedProfessionalRole(user)) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
     }
 
     let organizationId: string | null = null;
@@ -1004,6 +943,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (matchedAnimal) {
+      // Matching identifiers never confers access or reactivates an owner-revoked grant.
+      if (!(await canReadAndWriteExistingAnimal(matchedAnimal.id, organizationId))) {
+        return NextResponse.json({ error: "Serve l’autorizzazione del proprietario per questa operazione." }, { status: 403 });
+      }
       const patch: Partial<AnimalRow> & { updated_at: string } = {
         updated_at: new Date().toISOString(),
       };
@@ -1052,27 +995,9 @@ export async function POST(req: NextRequest) {
         matchedAnimal = upd.data;
       }
 
-      try {
-        await ensureOrganizationGrant({
-          animalId: matchedAnimal.id,
-          organizationId,
-          grantedByUserId: user.id,
-        });
-      } catch (grantError: unknown) {
-        return NextResponse.json(
-          {
-            error:
-              grantError instanceof Error
-                ? `Animale trovato ma errore grant automatico: ${grantError.message}`
-                : "Animale trovato ma errore grant automatico",
-          },
-          { status: 500 }
-        );
-      }
-
       let invite: InviteResult = { sent: false };
 
-      if (!matchedAnimal.owner_id && normalizedPendingOwnerEmail) {
+      if (!matchedAnimal.owner_id && normalizedPendingOwnerEmail && matchedAnimal.pending_owner_email === normalizedPendingOwnerEmail && matchedAnimal.created_by_organization_id === organizationId) {
         try {
           const linked = await autoLinkOwnerIfRegistered({
             animalId: matchedAnimal.id,
@@ -1111,7 +1036,7 @@ export async function POST(req: NextRequest) {
           match_reason: matchReason,
           invite,
           animal: {
-            ...matchedAnimal,
+            ...(hasTrustedVetRole(user) ? matchedAnimal : nonClinicalIdentity(matchedAnimal)),
             has_active_grant: true,
           },
         },
@@ -1159,6 +1084,7 @@ export async function POST(req: NextRequest) {
         animalId: created.data.id,
         organizationId,
         grantedByUserId: user.id,
+        canUpload: hasTrustedVetRole(user),
       });
     } catch (grantError: unknown) {
       return NextResponse.json(
@@ -1214,7 +1140,7 @@ export async function POST(req: NextRequest) {
         matched: false,
         invite,
         animal: {
-          ...finalAnimal,
+          ...(hasTrustedVetRole(user) ? finalAnimal : nonClinicalIdentity(finalAnimal)),
           has_active_grant: true,
         },
       },

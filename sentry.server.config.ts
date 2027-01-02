@@ -3,14 +3,19 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { minimalDataCollection, minimalErrorEvent } from "./src/lib/security/sentry-minimal";
+
+import { isNonPublicDeployment } from "./src/lib/seo/deployment";
 
 Sentry.init({
+  enabled: !isNonPublicDeployment(),
   dsn: "https://b4ed1aa384e1bbca8a81a7e7115dcfaa@o4511234121138176.ingest.de.sentry.io/4511234124349520",
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
+  tracesSampleRate: 0,
 
-  // Enable sending user PII (Personally Identifiable Information)
-  // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#sendDefaultPii
-  sendDefaultPii: true,
+  // Never send default personal information.
+  dataCollection: minimalDataCollection,
+  beforeSend: minimalErrorEvent,
+  beforeBreadcrumb: () => null,
 });

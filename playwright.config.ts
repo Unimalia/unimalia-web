@@ -1,10 +1,10 @@
 import { defineConfig } from "@playwright/test";
-import dotenv from "dotenv";
-import { isolatedE2ETarget } from "./e2e/helpers/staging-target";
+import { loadEnvConfig } from "@next/env";
+import { isolatedE2ETarget, isolatedLocalServerCommand } from "./e2e/helpers/staging-target";
 
-// Existing environment variables take precedence; do not silently override
-// a CI safety setting with a developer's .env.
-dotenv.config({ path: ".env", override: false });
+// Use the same development env precedence as the Next server, including .env.local.
+// Explicit runner environment variables remain authoritative.
+loadEnvConfig(process.cwd(), true);
 const target = isolatedE2ETarget(process.env);
 
 export default defineConfig({
@@ -23,7 +23,7 @@ export default defineConfig({
   },
   reporter: [["list"]],
   webServer: target.local ? {
-    command: "npm run dev -- --port " + (new URL(target.baseURL).port || "80"),
+    command: isolatedLocalServerCommand(target, process.env),
     url: target.baseURL,
     // Existing processes may have been started with production environment variables.
     reuseExistingServer: false,

@@ -1,6 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,17 +12,11 @@ function requireEnv(name: string): string {
   return v;
 }
 
-const stripe = new Stripe(requireEnv("STRIPE_SECRET_KEY"), {
-  apiVersion: "2026-01-28.clover",
-});
-
-const supabase = createClient(
-  process.env.SUPABASE_URL || requireEnv("NEXT_PUBLIC_SUPABASE_URL"),
-  requireEnv("SUPABASE_SERVICE_ROLE_KEY"),
-  { auth: { persistSession: false } }
-);
-
-async function upsertCustomerMapping(userId: string, customerId: string) {
+async function upsertCustomerMapping(
+  supabase: SupabaseClient,
+  userId: string,
+  customerId: string
+) {
   const { error } = await supabase
     .from("stripe_customers")
     .upsert(
@@ -38,7 +33,7 @@ async function upsertCustomerMapping(userId: string, customerId: string) {
   }
 }
 
-async function getUserIdByCustomer(customerId: string): Promise<string | null> {
+async function getUserIdByCustomer(supabase: SupabaseClient, customerId: string): Promise<string | null> {
   const { data, error } = await supabase
     .from("stripe_customers")
     .select("user_id")
@@ -53,7 +48,11 @@ async function getUserIdByCustomer(customerId: string): Promise<string | null> {
   return data?.user_id ?? null;
 }
 
-async function upsertSubscriptionFromStripe(subscriptionId: string) {
+async function upsertSubscriptionFromStripe(
+  stripe: Stripe,
+  supabase: SupabaseClient,
+  subscriptionId: string
+) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
 
   const customerId =
@@ -67,7 +66,7 @@ async function upsertSubscriptionFromStripe(subscriptionId: string) {
   let userId: string | null = sub.metadata?.user_id ?? null;
 
   if (!userId) {
-    userId = await getUserIdByCustomer(customerId);
+    userId = await getUserIdByCustomer(supabase, customerId);
   }
 
   if (!userId) {
@@ -101,6 +100,10 @@ async function upsertSubscriptionFromStripe(subscriptionId: string) {
 }
 
 export async function POST(req: Request) {
+  if (isNonPublicDeployment()) {
+    return new Response("Not available", { status: 403 });
+  }
+
   const sig = req.headers.get("stripe-signature");
   if (!sig) {
     return new Response("Bad request", { status: 400 });
@@ -116,12 +119,22 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.text();
-    event = stripe.webhooks.constructEvent(body, sig, webhookSecret);
+    event = Stripe.webhooks.constructEvent(body, sig, webhookSecret);
   } catch {
     return new Response("Bad request", { status: 400 });
   }
 
   try {
+    // The privileged clients are only needed after authenticating the webhook.
+    const stripeKey = requireEnv("STRIPE_SECRET_KEY");
+    const supabaseUrl = process.env.SUPABASE_URL || requireEnv("NEXT_PUBLIC_SUPABASE_URL");
+    const serviceRoleKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+
+    const stripe = new Stripe(stripeKey, { apiVersion: "2026-01-28.clover" });
+    const supabase = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
+    });
+
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -131,11 +144,11 @@ export async function POST(req: Request) {
         const subId = session.subscription ? String(session.subscription) : null;
 
         if (userId && customerId) {
-          await upsertCustomerMapping(userId, customerId);
+          await upsertCustomerMapping(supabase, userId, customerId);
         }
 
         if (subId) {
-          await upsertSubscriptionFromStripe(subId);
+          await upsertSubscriptionFromStripe(stripe, supabase, subId);
         }
 
         break;
@@ -145,7 +158,7 @@ export async function POST(req: Request) {
       case "customer.subscription.updated":
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
-        await upsertSubscriptionFromStripe(sub.id);
+        await upsertSubscriptionFromStripe(stripe, supabase, sub.id);
         break;
       }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import Stripe from "stripe";
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,6 +87,10 @@ function getPriceId(role: Role, interval: Interval): string {
 }
 
 export async function POST(req: Request) {
+  if (isNonPublicDeployment()) {
+    return new Response("Not available", { status: 403 });
+  }
+
   try {
     const stripe = new Stripe(requireEnv("STRIPE_SECRET_KEY"));
     const appUrl = requireEnv("APP_URL");

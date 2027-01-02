@@ -1,0 +1,8 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "fix/staging-resend-lazy-no-deploy": false,
+      "pilot/beta-integration-20261230": false
+    }
+  }
+}

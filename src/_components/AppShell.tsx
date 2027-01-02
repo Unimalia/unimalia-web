@@ -4,17 +4,20 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import AppShellClient from "./AppShellClient";
+import { LanguageSelect, Message } from "./i18n/LanguageProvider";
+import type { MessageKey } from "@/lib/i18n/catalog";
 
-type NavItem = { href: string; label: string };
+type NavItem = { href: string; label: MessageKey };
 
 const nav: NavItem[] = [
-  { href: "/chi-siamo", label: "Chi siamo" },
-  { href: "/smarrimenti", label: "Smarrimenti" },
-  { href: "/trovati", label: "Trovati / Avvistati" },
-  { href: "/lieti-fine", label: "Lieti Fine" },
-  { href: "/adotta", label: "Adozioni" },
-  { href: "/servizi", label: "Servizi" },
-  { href: "/identita", label: "Identità animale" },
+  { href: "/chi-siamo", label: "about" },
+  { href: "/smarrimenti", label: "lost" },
+  { href: "/trovati", label: "found" },
+  { href: "/lieti-fine", label: "reunions" },
+  { href: "/adotta", label: "adoption" },
+  { href: "/app", label: "installApp" },
+  { href: "/servizi", label: "services" },
+  { href: "/identita", label: "identity" },
 ];
 
 const proHref = "/professionisti/dashboard";
@@ -87,40 +90,40 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="grid gap-10 sm:grid-cols-2">
             <div>
-              <p className="text-sm font-semibold text-zinc-900">Esplora</p>
+              <p className="text-sm font-semibold text-zinc-900"><Message id="explore" /></p>
               <div className="mt-4 flex flex-col gap-3 text-sm text-[#5f708a]">
                 <Link className="transition hover:text-[#30486f]" href="/smarrimenti">
-                  Smarrimenti
+                  <Message id="lost" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/trovati">
-                  Trovati / Avvistati
+                  <Message id="found" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/lieti-fine">
-                  Lieti Fine
+                  <Message id="reunions" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/identita">
-                  Identità animale
+                  <Message id="identity" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/professionisti/dashboard">
-                  Professionisti
+                  <Message id="professionals" />
                 </Link>
               </div>
             </div>
 
             <div>
-              <p className="text-sm font-semibold text-zinc-900">Informazioni</p>
+              <p className="text-sm font-semibold text-zinc-900"><Message id="info" /></p>
               <div className="mt-4 flex flex-col gap-3 text-sm text-[#5f708a]">
                 <Link className="transition hover:text-[#30486f]" href="/chi-siamo">
-                  Chi siamo
+                  <Message id="about" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/privacy">
-                  Privacy
+                  <Message id="privacy" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/cookie">
-                  Cookie
+                  <Message id="cookies" />
                 </Link>
                 <Link className="transition hover:text-[#30486f]" href="/termini">
-                  Termini
+                  <Message id="terms" />
                 </Link>
               </div>
             </div>
@@ -130,6 +133,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="border-t border-[#eef2f7]">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-[#6f7d91] sm:px-6 sm:flex-row sm:items-center sm:justify-between lg:px-8">
             <p>© {new Date().getFullYear()} UNIMALIA</p>
+            <LanguageSelect />
             <p>Meno dispersione, più chiarezza, più continuità.</p>
           </div>
         </div>

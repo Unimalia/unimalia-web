@@ -27,16 +27,23 @@ export default function UsbScannerMode({ onScan, disabled = false }: Props) {
     []
   );
 
+  const restoreFocusAfterScan = useRef(false);
+  const busy = disabled || isProcessingLocal;
+
+  // A keyboard-wedge reader types into the focused input. Focus it initially,
+  // but never take keyboard focus away from the adjacent manual field or buttons.
   useEffect(() => {
-    const focus = () => inputRef.current?.focus();
-    focus();
+    if (!inputRef.current?.disabled) inputRef.current?.focus();
+  }, []);
 
-    const id = window.setInterval(() => {
-      if (!disabled && document.activeElement !== inputRef.current) focus();
-    }, 800);
-
-    return () => window.clearInterval(id);
-  }, [disabled]);
+  useEffect(() => {
+    if (busy || !restoreFocusAfterScan.current) return;
+    restoreFocusAfterScan.current = false;
+    const input = inputRef.current;
+    if (input && (document.activeElement === document.body || document.activeElement === input)) {
+      input.focus();
+    }
+  }, [busy]);
 
   async function handleEnter() {
     if (disabled || isProcessingLocal) return;
@@ -45,16 +52,14 @@ export default function UsbScannerMode({ onScan, disabled = false }: Props) {
     if (!code) return;
 
     try {
+      restoreFocusAfterScan.current = true;
       setIsProcessingLocal(true);
       await onScan(code);
     } finally {
       setIsProcessingLocal(false);
       setBuffer("");
-      inputRef.current?.focus();
     }
   }
-
-  const busy = disabled || isProcessingLocal;
 
   return (
     <div className="space-y-3">
@@ -81,7 +86,6 @@ export default function UsbScannerMode({ onScan, disabled = false }: Props) {
               void handleEnter();
             }
           }}
-          onBlur={() => inputRef.current?.focus()}
           inputMode="none"
           autoComplete="off"
           spellCheck={false}
@@ -89,7 +93,7 @@ export default function UsbScannerMode({ onScan, disabled = false }: Props) {
         />
 
         <div className="text-xs opacity-70 mt-2">
-          Stato: {busy ? "elaborazione..." : "in attesa di scansione"}
+          Stato: {busy ? "elaborazione..." : "in attesa di scansione. Seleziona questo campo prima di usare il lettore."}
         </div>
       </div>
     </div>

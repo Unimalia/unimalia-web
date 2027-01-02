@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { resend, EMAIL_FROM_NO_REPLY } from "@/lib/email/resend";
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
+import { notifyOwnerDevice, pushPublicKey } from "@/lib/notifications/web-push";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,6 +62,10 @@ export async function POST(req: Request) {
       return new Response("Unauthorized", { status: 401 });
     }
 
+    if (isNonPublicDeployment()) {
+      return new Response("Email dispatch disabled in non-public deployments", { status: 403 });
+    }
+
     const supabase = getSupabaseAdmin();
     const todayISO = utcTodayISODate();
 
@@ -72,8 +78,11 @@ export async function POST(req: Request) {
 
     let animalSent = 0;
     let animalSkipped = 0;
+    let animalFailed = 0;
+    let animalUnconfirmed = 0;
 
     for (const r of (reminders ?? []) as ReminderRow[]) {
+      let accepted = false;
       try {
         const due = new Date(`${r.due_date}T00:00:00.000Z`);
         const daysBefore =
@@ -86,30 +95,60 @@ export async function POST(req: Request) {
           continue;
         }
 
-        await resend.emails.send({
+        const delivery = await resend.emails.send({
           from: EMAIL_FROM_NO_REPLY,
           to: r.recipient_email,
           subject: `Promemoria: ${r.title}`,
-          html: `<p>${r.title} - ${r.due_date}</p>`,
-        });
+          // Plain text does not interpret reminder titles as markup.
+          text: `${r.title} - ${r.due_date}`,
+        }, { idempotencyKey: `animal-reminder/${r.id}/${sendISO}` });
 
-        await supabase
+        if (delivery.error || !delivery.data?.id) {
+          animalFailed++;
+          continue;
+        }
+        accepted = true;
+
+        const { data: updated, error: updateError } = await supabase
           .from("animal_reminders")
           .update({ status: "sent", last_sent_at: new Date().toISOString() })
-          .eq("id", r.id);
+          .eq("id", r.id)
+          .eq("status", "scheduled")
+          .select("id")
+          .maybeSingle();
+
+        if (updateError || updated?.id !== r.id) {
+          animalUnconfirmed++;
+          continue;
+        }
 
         animalSent++;
+        // Only notify the current owner when the reminder's email recipient is that owner.
+        if(pushPublicKey()){
+          try{
+            const {data:animal,error:animalError}=await supabase.from("animals").select("owner_id").eq("id",r.animal_id).maybeSingle();
+            if(!animalError&&animal?.owner_id){
+              const {data:auth,error:authError}=await supabase.auth.admin.getUserById(animal.owner_id);
+              if(!authError&&auth.user?.email_confirmed_at&&auth.user.email?.trim().toLowerCase()===r.recipient_email.trim().toLowerCase())await notifyOwnerDevice(animal.owner_id);
+            }
+          }catch{/* push never changes the email result */}
+        }
       } catch {
+        if (accepted) animalUnconfirmed++;
+        else animalFailed++;
         continue;
       }
     }
 
+    const ok = animalFailed === 0 && animalUnconfirmed === 0;
     return Response.json({
-      ok: true,
+      ok,
       today: todayISO,
       animalSent,
       animalSkipped,
-    });
+      animalFailed,
+      animalUnconfirmed,
+    }, { status: ok ? 200 : 502 });
   } catch {
     return new Response("Cron error", { status: 500 });
   }

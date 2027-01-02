@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { findProtectedConversation } from "@/lib/security/protected-conversation";
 import ProtectedConversationClient from "./ProtectedConversationClient";
 
 export const dynamic = "force-dynamic";
@@ -11,22 +12,9 @@ export default async function MessaggiProtettiPage({ params }: PageProps) {
   const { token } = await params;
   const admin = supabaseAdmin();
 
-  const { data: conversation, error } = await admin
-    .from("report_conversations")
-    .select(`
-      id,
-      report_id,
-      owner_email,
-      requester_email,
-      owner_token,
-      requester_token,
-      last_message_at,
-      reports:report_id ( id, title, status )
-    `)
-    .or(`owner_token.eq.${token},requester_token.eq.${token}`)
-    .single();
+  const match = await findProtectedConversation(admin, token);
 
-  if (error || !conversation) {
+  if (!match) {
     return (
       <main className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_42%,#f6f9fc_100%)]">
         <section className="mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -43,6 +31,7 @@ export default async function MessaggiProtettiPage({ params }: PageProps) {
     );
   }
 
+  const { row: conversation, role: viewerRole } = match;
   const report = Array.isArray(conversation.reports)
     ? conversation.reports[0]
     : conversation.reports;
@@ -52,8 +41,6 @@ export default async function MessaggiProtettiPage({ params }: PageProps) {
     .select("id, sender_role, message, created_at")
     .eq("conversation_id", conversation.id)
     .order("created_at", { ascending: true });
-
-  const viewerRole = conversation.owner_token === token ? "owner" : "requester";
 
   return (
     <main className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#ffffff_42%,#f6f9fc_100%)]">

@@ -174,7 +174,6 @@ export async function GET(req: Request) {
     }
 
     const supabase = await createServerSupabaseClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -185,9 +184,11 @@ export async function GET(req: Request) {
       return notFoundResponse();
     }
 
+    const admin = supabaseAdmin();
+
     let q = admin
       .from("animal_access_requests")
-      .select("id, created_at, animal_id, owner_id, organization_id, status, requested_scope")
+      .select("id, created_at, animal_id, owner_id, organization_id:org_id, status, requested_scope")
       .eq("owner_id", user.id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -256,7 +257,6 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const supabase = await createServerSupabaseClient();
-    const admin = supabaseAdmin();
 
     const {
       data: { user },
@@ -266,6 +266,8 @@ export async function POST(req: Request) {
     if (userErr || !user) {
       return notFoundResponse();
     }
+
+    const admin = supabaseAdmin();
 
     const body = await req.json().catch(() => null);
 
@@ -294,7 +296,7 @@ export async function POST(req: Request) {
 
     const { data: reqRow, error: reqErr } = await admin
       .from("animal_access_requests")
-      .select("id, animal_id, owner_id, organization_id, status, requested_scope")
+      .select("id, animal_id, owner_id, organization_id:org_id, status, requested_scope")
       .eq("id", id)
       .maybeSingle();
 

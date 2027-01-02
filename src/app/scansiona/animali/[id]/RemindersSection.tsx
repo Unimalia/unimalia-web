@@ -15,6 +15,7 @@ type Reminder = {
 export default function RemindersSection({ animalId }: { animalId: string }) {
   const [items, setItems] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [type, setType] = useState("vaccino");
   const [title, setTitle] = useState("");
@@ -22,12 +23,24 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
 
   async function load() {
     setLoading(true);
+    setLoadError(null);
+    setItems([]);
     try {
-      const res = await fetch(`/api/reminders/list?animalId=${encodeURIComponent(animalId)}`, {
+      const res = await fetch("/api/reminders/list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ animalId }),
         cache: "no-store",
       });
+      if (!res.ok) {
+        setLoadError(res.status === 401 || res.status === 403 ? "Accesso ai promemoria non autorizzato." : "Impossibile caricare i promemoria.");
+        return;
+      }
       const json = await res.json();
-      setItems(json.reminders ?? []);
+      if (!Array.isArray(json.reminders)) throw new Error("Risposta non valida");
+      setItems(json.reminders);
+    } catch {
+      setLoadError("Impossibile caricare i promemoria.");
     } finally {
       setLoading(false);
     }
@@ -39,7 +52,7 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
   }, [animalId]);
 
   async function createReminder() {
-    if (!title.trim() || !dueDate) return;
+    if (loading || loadError || !title.trim() || !dueDate) return;
 
     const res = await fetch("/api/reminders/create", {
       method: "POST",
@@ -48,7 +61,7 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
         animalId,
         type,
         title: title.trim(),
-        dueDate, // yyyy-mm-dd va bene se colonna date; se timestamptz meglio ISO completo
+        due_date: dueDate,
       }),
     });
 
@@ -109,7 +122,7 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
         />
-        <button className="rounded-xl border px-3 py-2" onClick={() => void createReminder()}>
+        <button className="rounded-xl border px-3 py-2" disabled={loading || !!loadError} onClick={() => void createReminder()}>
           Aggiungi
         </button>
         <button className="rounded-xl border px-3 py-2" onClick={() => void load()}>
@@ -120,7 +133,9 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
       <div className="space-y-2">
         {loading && <div className="text-sm opacity-70">Caricamento...</div>}
 
-        {!loading && items.length === 0 && (
+        {!loading && loadError && <p role="alert" className="text-sm">{loadError}</p>}
+
+        {!loading && !loadError && items.length === 0 && (
           <div className="text-sm opacity-70">Nessun promemoria attivo.</div>
         )}
 
@@ -129,7 +144,7 @@ export default function RemindersSection({ animalId }: { animalId: string }) {
             <div key={r.id} className="rounded-xl border p-3 flex items-start justify-between gap-3">
               <div>
                 <div className="text-sm font-medium">
-                  {r.type.toUpperCase()} — {r.title}
+                  {(r.type ?? "Promemoria").toUpperCase()} — {r.title}
                 </div>
                 <div className="text-xs opacity-70">Scadenza: {String(r.due_date).slice(0, 10)}</div>
               </div>

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import AuthButtons from "./AuthButtons";
+import { Message, LanguageSelect, useLanguage } from "./i18n/LanguageProvider";
+import type { MessageKey } from "@/lib/i18n/catalog";
 
-type NavItem = { href: string; label: string };
+type NavItem = { href: string; label: MessageKey };
 
 type AppShellClientProps = {
   nav: NavItem[];
@@ -29,7 +31,7 @@ function NavLink({
   fullWidth,
 }: {
   href: string;
-  label: string;
+  label: MessageKey;
   onClick?: () => void;
   fullWidth?: boolean;
 }) {
@@ -52,7 +54,7 @@ function NavLink({
             : "text-[#5f708a] hover:text-[#30486f]"
       )}
     >
-      <span>{label}</span>
+      <Message id={label} />
 
       {!fullWidth ? (
         <span
@@ -70,6 +72,7 @@ function NavLink({
 
 export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
   const [open, setOpen] = useState(false);
+  const { locale, t } = useLanguage();
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -97,7 +100,7 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
             <button
               type="button"
               className="absolute inset-0 cursor-default bg-black/35 backdrop-blur-[2px]"
-              aria-label="Chiudi menu"
+              lang={locale} aria-label={t("closeMenu")}
               onClick={() => setOpen(false)}
             />
 
@@ -105,7 +108,7 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
               <div className="flex h-20 items-center justify-between border-b border-[#e3e9f0] px-5">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6f7d91]">
-                    Navigazione
+                    <Message id="navigation" />
                   </p>
                   <p className="mt-1 text-sm font-medium text-[#30486f]">UNIMALIA</p>
                 </div>
@@ -114,7 +117,7 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
                   type="button"
                   className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#d7dfe9] bg-white text-sm font-semibold text-[#30486f] shadow-sm transition hover:bg-[#f8fbff]"
                   onClick={() => setOpen(false)}
-                  aria-label="Chiudi menu"
+                  lang={locale} aria-label={t("closeMenu")}
                 >
                   ✕
                 </button>
@@ -134,13 +137,14 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
                     ))}
                   </div>
 
-                  <div className="mt-6 border-t border-[#e3e9f0] pt-6">
+                  <div className="mt-6 space-y-4 border-t border-[#e3e9f0] pt-6">
+                    <LanguageSelect />
                     <Link
                       href={proHref}
                       onClick={() => setOpen(false)}
                       className="inline-flex w-full items-center justify-center rounded-full bg-[linear-gradient(180deg,#2f69c7_0%,#2558ab_100%)] px-4 py-3 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(47,105,199,0.22)] transition hover:scale-[1.01]"
                     >
-                      Area professionisti
+                      <Message id="professionals" />
                     </Link>
                   </div>
                 </div>
@@ -169,7 +173,7 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
             href={proHref}
             className="inline-flex items-center justify-center rounded-full bg-[linear-gradient(180deg,#2f69c7_0%,#2558ab_100%)] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(47,105,199,0.22)] transition hover:scale-[1.01]"
           >
-            Area professionisti
+            <Message id="professionals" />
           </Link>
 
           <div className="shrink-0">
@@ -187,9 +191,9 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
           type="button"
           className="inline-flex h-11 items-center justify-center rounded-full border border-[#d7dfe9] bg-white px-4 text-sm font-semibold text-[#30486f] shadow-sm transition hover:bg-[#f8fbff]"
           onClick={() => setOpen(true)}
-          aria-label="Apri menu"
+          lang={locale} aria-label={t("openMenu")}
         >
-          Menu
+          <Message id="menu" />
         </button>
       </div>
 
@@ -198,7 +202,7 @@ export default function AppShellClient({ nav, proHref }: AppShellClientProps) {
           type="button"
           className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#d7dfe9] bg-white text-sm font-semibold text-[#30486f] shadow-sm transition hover:bg-[#f8fbff]"
           onClick={() => setOpen(true)}
-          aria-label="Apri menu"
+          lang={locale} aria-label={t("openMenu")}
         >
           ☰
         </button>

@@ -3,16 +3,19 @@
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
+import { minimalDataCollection, minimalErrorEvent } from "./lib/security/sentry-minimal";
 
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
   // In development teniamolo alto per testare bene.
   // In production lo abbassiamo per non raccogliere troppo.
-  tracesSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
+  tracesSampleRate: 0,
 
   // Per UNIMALIA meglio partire senza PII automatica.
-  sendDefaultPii: false,
+  dataCollection: minimalDataCollection,
+  beforeSend: minimalErrorEvent,
+  beforeBreadcrumb: () => null,
 
   environment: process.env.SENTRY_ENVIRONMENT,
 });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { resend, EMAIL_FROM_MESSAGES, getBaseUrl } from "@/lib/email/resend";
 import { protectedConversationEmail } from "@/lib/email/templates";
+import { verifyChallenge, TURNSTILE_ACTIONS } from "@/lib/security/turnstile";
+import { isUuid } from "@/lib/server/validators";
 import { supabaseAdmin } from "@/lib/supabase/server";
 
 function isValidEmail(email: string) {
@@ -21,16 +23,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invio non valido" }, { status: 400 });
     }
 
-    if (!reportId || !message || !senderEmail) {
+    if (!isUuid(reportId) || !message || !senderEmail) {
       return NextResponse.json({ error: "Dati mancanti" }, { status: 400 });
     }
 
-    if (!isValidEmail(senderEmail)) {
+    if (senderEmail.length > 254 || !isValidEmail(senderEmail)) {
       return NextResponse.json({ error: "Email non valida" }, { status: 400 });
     }
 
-    if (message.length < 10) {
-      return NextResponse.json({ error: "Messaggio troppo corto" }, { status: 400 });
+    if (message.length < 10 || message.length > 4000) {
+      return NextResponse.json({ error: "Il messaggio deve contenere da 10 a 4000 caratteri" }, { status: 400 });
+    }
+
+    if (!await verifyChallenge(body?.turnstileToken, TURNSTILE_ACTIONS.message, req.url, process.env.TURNSTILE_SECRET_KEY)) {
+      return NextResponse.json({ error: "Completa nuovamente il controllo di sicurezza." }, { status: 403 });
     }
 
     const admin = supabaseAdmin();
@@ -55,16 +61,29 @@ export async function POST(req: Request) {
     let conversationId: string | null = null;
     let ownerToken: string | null = null;
 
-    const { data: existingConversation } = await admin
+    const { data: existingConversation, error: existingError } = await admin
       .from("report_conversations")
       .select("id, requester_token, owner_token")
       .eq("report_id", report.id)
       .eq("requester_email", senderEmail)
       .maybeSingle();
 
+    if (existingError) {
+      return NextResponse.json({ error: "Invio non riuscito." }, { status: 500 });
+    }
     if (existingConversation) {
-      conversationId = existingConversation.id;
-      ownerToken = existingConversation.owner_token;
+      // A declared email is not authentication. Send the original requester
+      // their existing access link; do not inject messages into their thread.
+      const email = protectedConversationEmail({
+        heading: "Accedi alla tua conversazione UNIMALIA",
+        reportTitle: report.title || "Annuncio UNIMALIA",
+        reportUrl: `${getBaseUrl()}/annuncio/${report.id}`,
+        message: "Per continuare la conversazione, usa il tuo link privato. Se non hai richiesto questo messaggio, ignoralo.",
+        conversationUrl: `${getBaseUrl()}/messaggi-protetti/${existingConversation.requester_token}`,
+      });
+      const sent = await resend.emails.send({ from: EMAIL_FROM_MESSAGES, to: senderEmail, subject: email.subject, html: email.html });
+      if (sent.error) return NextResponse.json({ error: "Invio non riuscito." }, { status: 502 });
+      return NextResponse.json({ ok: true });
     } else {
       const { data: createdConversation, error: conversationError } = await admin
         .from("report_conversations")
@@ -78,7 +97,7 @@ export async function POST(req: Request) {
 
       if (conversationError || !createdConversation) {
         return NextResponse.json(
-          { error: conversationError?.message || "Errore creazione conversazione." },
+          { error: "Errore creazione conversazione." },
           { status: 500 }
         );
       }
@@ -97,7 +116,7 @@ export async function POST(req: Request) {
       });
 
     if (messageInsertError) {
-      return NextResponse.json({ error: messageInsertError.message }, { status: 500 });
+      return NextResponse.json({ error: "Invio non riuscito." }, { status: 500 });
     }
 
     await admin
@@ -109,7 +128,7 @@ export async function POST(req: Request) {
     const ownerConversationUrl = `${getBaseUrl()}/messaggi-protetti/${ownerToken}`;
 
     const email = protectedConversationEmail({
-      heading: "Hai un nuovo messaggio protetto",
+      heading: "Hai un nuovo messaggio protetto (primo contatto non verificato)",
       reportTitle: report.title || "Annuncio UNIMALIA",
       reportUrl,
       message,
@@ -124,12 +143,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ ok: true });
-  } catch (e: unknown) {
-    const message =
-      e instanceof Error ? e.message : "Errore server";
-
+  } catch {
     return NextResponse.json(
-      { error: message },
+      { error: "Errore server." },
       { status: 500 }
     );
   }

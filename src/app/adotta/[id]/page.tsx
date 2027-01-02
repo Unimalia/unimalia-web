@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SaveAdoption } from "../_components/save-adoption";
+import { ApplyAdoption } from "../_components/apply-adoption";
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { PageShell } from "@/_components/ui/page-shell";
@@ -278,11 +280,13 @@ export default async function AdottaDetailPage({
                   Torna alle adozioni
                 </Link>
 
+                <SaveAdoption id={animal.id} name={title} />
+                {process.env.UNIMALIA_ADOPTION_APPLICATIONS_ENABLED==="true"&&shelter&&<ApplyAdoption listingId={animal.id} />}
                 <Link
-                  href="/professionisti/login"
+                  href="/adotta/percorso"
                   className="inline-flex items-center justify-center rounded-full bg-[linear-gradient(180deg,#2f69c7_0%,#2558ab_100%)] px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(47,105,199,0.22)] transition hover:scale-[1.01]"
                 >
-                  Contatta la struttura
+                  Come preparare l’adozione
                 </Link>
               </div>
             </div>
@@ -316,10 +320,7 @@ export default async function AdottaDetailPage({
               privati.
             </p>
             <p>
-              L’associazione può creare gratuitamente l’identità animale completa e, se il nuovo
-              proprietario decide di continuare a usare UNIMALIA in versione Premium entro 15
-              giorni dal passaggio di proprietà, il primo anno da 6 euro viene riconosciuto
-              all’associazione.
+              L’associazione può mantenere gratuitamente Premium per l’identità dell’animale durante l’attesa dell’adozione. Al trasferimento, la stessa scheda passa alla nuova famiglia; il rinnovo è facoltativo e la quota prevista viene riconosciuta all’associazione secondo le condizioni applicabili.
             </p>
             <p>
               Questo aiuta a dare continuità all’animale anche dopo l’adozione, mantenendo più

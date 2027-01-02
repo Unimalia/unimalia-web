@@ -1,7 +1,6 @@
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabase/server";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { isNonPublicDeployment } from "@/lib/seo/deployment";
 
 type SendOwnerAnimalUpdateEmailInput = {
   animalId: string;
@@ -240,6 +239,14 @@ async function resolveOwnerEmail(ownerId: string): Promise<string | null> {
 }
 
 export async function sendOwnerAnimalUpdateEmail(input: SendOwnerAnimalUpdateEmailInput) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey?.trim()) {
+    return { skipped: true as const, reason: "missing_resend_api_key" as const };
+  }
+  if (isNonPublicDeployment()) {
+    return { skipped: true as const, reason: "non_public_deployment" as const };
+  }
+
   const {
     animalId,
     eventTitle,
@@ -386,6 +393,7 @@ export async function sendOwnerAnimalUpdateEmail(input: SendOwnerAnimalUpdateEma
     </div>
   `;
 
+  const resend = new Resend(apiKey);
   const emailResult = (await resend.emails.send({
     from: process.env.RESEND_FROM_EMAIL || "UNIMALIA <no-reply@unimalia.it>",
     to: destinationEmail,

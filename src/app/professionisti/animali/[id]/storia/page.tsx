@@ -78,6 +78,7 @@ export default function ProAnimalHistoryPage() {
 
   const [animal, setAnimal] = useState<Animal | null>(null);
   const [events, setEvents] = useState<AnimalHistoryEventRow[]>([]);
+  const [canWrite, setCanWrite] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -97,6 +98,7 @@ export default function ProAnimalHistoryPage() {
     setLoading(true);
     setError(null);
     setEventsError(null);
+    setCanWrite(false);
 
     const { data: authData } = await supabase.auth.getUser();
     const user = authData.user;
@@ -147,6 +149,7 @@ export default function ProAnimalHistoryPage() {
       }
 
       setEvents((historyJson?.events ?? []) as AnimalHistoryEventRow[]);
+      setCanWrite(historyJson?.canWrite === true);
       setLoading(false);
     } catch {
       setError("Errore di rete durante il caricamento.");
@@ -163,7 +166,7 @@ export default function ProAnimalHistoryPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!id) return;
+    if (!id || !canWrite) return;
 
     setSaving(true);
     setSaveError(null);
@@ -258,8 +261,7 @@ export default function ProAnimalHistoryPage() {
             <h1 className="mt-1 text-2xl font-semibold text-zinc-900">{animal.name}</h1>
             <p className="mt-2 text-sm text-zinc-600">{pageSubtitle}</p>
             <p className="mt-2 text-sm text-zinc-600">
-              Timeline pratica condivisa. I promemoria clinici impostati dai veterinari possono
-              comparire qui, ma la cartella sanitaria resta separata.
+              Timeline pratica condivisa secondo le autorizzazioni del proprietario. La cartella clinica resta separata.
             </p>
           </div>
 
@@ -282,12 +284,11 @@ export default function ProAnimalHistoryPage() {
         <div>
           <h2 className="text-lg font-semibold text-zinc-900">Nuovo evento</h2>
           <p className="mt-2 text-sm text-zinc-600">
-            Registra servizi, attività o note non cliniche. I remind clinici arrivano qui
-            automaticamente dal ramo veterinario quando verrà collegato.
+            Registra servizi, attività o note non cliniche con il permesso di scrittura del proprietario.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 grid gap-4 md:grid-cols-2">
+        {!canWrite ? <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Non hai il permesso di scrittura per questa storia. Richiedi al proprietario l’autorizzazione necessaria.</p> : <form onSubmit={handleSubmit} className="mt-5 grid gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm font-medium text-zinc-700">Origine evento</label>
             <select
@@ -429,7 +430,7 @@ export default function ProAnimalHistoryPage() {
               {saving ? "Salvataggio..." : "Salva evento"}
             </button>
           </div>
-        </form>
+        </form>}
       </section>
 
       <section className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm">
@@ -446,7 +447,7 @@ export default function ProAnimalHistoryPage() {
           </div>
         ) : null}
 
-        {events.length === 0 ? (
+        {eventsError ? null : events.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-5 text-sm text-zinc-600">
             Nessun evento registrato nella storia animale.
           </div>

@@ -1,6 +1,7 @@
 // src/app/api/reminders/list/route.ts
 import { NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/server";
+import { reminderSession, ownsReminderAnimal } from "@/lib/server/requireReminderOwner";
+import { isUuid } from "@/lib/server/validators";
 
 export const dynamic = "force-dynamic";
 
@@ -21,16 +22,21 @@ type AnimalReminderRow = {
 
 export async function POST(req: Request) {
   try {
+    const session = await reminderSession();
+    if (!session) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
     const body = (await req.json().catch(() => ({}))) as ListRemindersBody;
     const animalId = String(body?.animalId || body?.animal_id || "").trim();
 
-    if (!animalId) {
-      return NextResponse.json({ error: "animalId mancante" }, { status: 400 });
+    if (!isUuid(animalId)) {
+      return NextResponse.json({ error: "animalId non valido" }, { status: 400 });
     }
 
-    const admin = supabaseAdmin();
+    if (!await ownsReminderAnimal(session, animalId)) {
+      return NextResponse.json({ error: "Accesso negato" }, { status: 403 });
+    }
+    const db = session.supabase;
 
-    const { data, error } = await admin
+    const { data, error } = await db
       .from("animal_reminders")
       .select("id, animal_id, type, title, due_date, status, created_at")
       .eq("animal_id", animalId)
@@ -39,13 +45,13 @@ export async function POST(req: Request) {
       .returns<AnimalReminderRow[]>();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: "Operazione promemoria non riuscita" }, { status: 400 });
     }
 
     return NextResponse.json({ ok: true, reminders: data ?? [] }, { status: 200 });
-  } catch (e: unknown) {
+  } catch {
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Errore server" },
+      { error: "Errore server" },
       { status: 500 }
     );
   }

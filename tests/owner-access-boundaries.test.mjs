@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInThisContext} from 'node:vm';
+import ts from 'typescript';
+import {NextResponse} from 'next/server.js';
+const compile=path=>runInThisContext('(function(exports,require){'+ts.transpileModule(readFileSync(new URL('../'+path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText+'\n})');
+const validators={};compile('src/lib/server/validators.ts')(validators,()=>{throw new Error('unexpected import')});
+const load=compile('src/app/api/owner/animals/[animalId]/access/route.ts');
+const animalId='11111111-1111-4111-8111-111111111111',owner='synthetic-owner',org='synthetic-clinic';
+const animal={id:animalId,owner_id:owner,name:'Synthetic'};
+const grant={id:'synthetic-grant',animal_id:animalId,grantee_id:org,grantee_type:'organization',status:'active',scope_read:true};
+function setup(t,config={}){
+ const calls=[];
+ const getUser=t.mock.fn(async()=>({data:{user:config.anon?null:{id:config.actor??owner}},error:config.authError??null}));
+ const animalQuery={select:()=>animalQuery,eq:(key,v)=>{calls.push(['animals',key,v]);return animalQuery},maybeSingle:async()=>({data:config.noAnimal?null:config.animal??animal,error:config.animalError??null})};
+ const sessionFrom=t.mock.fn(()=>animalQuery);
+ const data={animal_access_requests:[],animal_access_grants:[grant,{...grant,grantee_type:'user',grantee_id:'synthetic-user'}],organizations:[{id:org,name:'Synthetic clinic',legal_name:null}],professionals:[]};
+ const adminFrom=t.mock.fn(table=>{const query={select:()=>query,eq:(key,v)=>{calls.push([table,key,v]);return query},order:async()=>({data:data[table],error:config.failTable===table?new Error('synthetic query error'):null}),in:async(key,ids)=>{calls.push([table,key,ids]);return {data:data[table],error:config.failTable===table?new Error('synthetic query error'):null}}};return query});
+ const admin=t.mock.fn(()=>({from:adminFrom}));
+ const dep={'next/server':{NextResponse},'@/lib/supabase/server':{createServerSupabaseClient:async()=>({auth:{getUser},from:sessionFrom}),supabaseAdmin:admin},'@/lib/server/validators':validators};
+ const exports={};load(exports,n=>{assert.ok(Object.hasOwn(dep,n));return dep[n]});
+ const call=async(id=animalId)=>{const r=await exports.GET(new Request('http://127.0.0.1/api/owner/animals/'+id+'/access'),{params:Promise.resolve({animalId:id})});return {status:r.status,body:await r.json(),cache:r.headers.get('cache-control')}};
+ return {call,admin,adminFrom,sessionFrom,getUser,calls};
+}
+const assertHidden=r=>{assert.equal(r.status,404);assert.deepEqual(r.body,{error:'Not found'});assert.equal(r.cache,'no-store')};
+test('anonymous owner-access hidden without admin or animal query',async t=>{const s=setup(t,{anon:true});assertHidden(await s.call());assert.equal(s.admin.mock.callCount(),0);assert.equal(s.sessionFrom.mock.callCount(),0)});
+test('invalid identifier hidden before authentication',async t=>{const s=setup(t);assertHidden(await s.call('invalid'));assert.equal(s.getUser.mock.callCount(),0);assert.equal(s.admin.mock.callCount(),0)});
+test('authenticated veterinarian with potential RLS animal visibility is still denied owner-only view',async t=>{const s=setup(t,{actor:'synthetic-vet'});assertHidden(await s.call());assert.equal(s.admin.mock.callCount(),0)});
+test('animal not found and owner mismatch have identical public response',async t=>{const a=setup(t,{noAnimal:true}),b=setup(t,{actor:'different-owner'});assert.deepEqual(await a.call(),await b.call());assertHidden(await a.call());assert.equal(a.admin.mock.callCount(),0)});
+test('owner sees organization grants only, requests and grants constrained to exact animal',async t=>{const s=setup(t);const r=await s.call();assert.equal(r.status,200);assert.equal(r.cache,'no-store');assert.equal(r.body.grants.length,1);assert.equal(r.body.grants[0].grantee_id,org);assert.equal(r.body.grants[0].organization_name,'Synthetic clinic');assert.deepEqual(s.calls,[['animals','id',animalId],['animal_access_requests','animal_id',animalId],['animal_access_grants','animal_id',animalId],['organizations','id',[org]]])});
+test('missing owner association hidden',async t=>{const s=setup(t,{animal:{...animal,owner_id:null}});assertHidden(await s.call());assert.equal(s.admin.mock.callCount(),0)});
+test('request or grant query failure returns no partial access data',async t=>{for(const table of ['animal_access_requests','animal_access_grants','organizations']){const r=await setup(t,{failTable:table}).call();assert.equal(r.status,500);assert.equal(r.cache,'no-store');assert.equal(r.body.grants,undefined);assert.equal(r.body.requests,undefined)}});
